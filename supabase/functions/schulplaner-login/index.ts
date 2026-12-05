@@ -1,3 +1,5 @@
+// Copyright (C) 2026 CraftCode Studios
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Geoquest – „Mit Schulplaner anmelden“.
 //
 // Der Browser schickt den Ausweis, den der Schulplaner ausgestellt hat

@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 CraftCode Studios
+-- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Feste search_path für die reinen Hilfsfunktionen (Supabase-Linter 0011).
 alter function public._multiplier(int) set search_path = public;
 alter function public._jnum(jsonb, text, numeric) set search_path = public;

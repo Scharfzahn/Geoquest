@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 CraftCode Studios
+-- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Geoquest – Schema, Sicherheitsregeln (RLS) und Spiellogik.
 --
 -- Grundsatz: Der Browser darf NICHTS direkt schreiben. Alles läuft über die

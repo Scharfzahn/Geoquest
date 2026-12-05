@@ -1,6 +1,6 @@
 # Geoquest
 
-Copyright (C) 2026 Scharfzahn
+Copyright (C) 2026 CraftCode Studios
 
 Dieses Programm ist freie Software unter der **GNU Affero General Public License, Version 3 oder (nach deiner
 Wahl) jeder späteren Version** (`AGPL-3.0-or-later`). Den vollständigen Text findest du in [`LICENSE`](LICENSE).

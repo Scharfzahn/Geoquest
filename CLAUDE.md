@@ -16,11 +16,13 @@ Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und
 
 - **AGPL-3.0-or-later** (`LICENSE` = offizieller Text, `NOTICE.md` = Kurzfassung auf Deutsch). Gewollt ist: Andere dürfen
   den Code nutzen und ändern, müssen Verbesserungen aber unter AGPL zurückgeben – auch wenn sie ihn nur als
-  Webdienst betreiben (deshalb AGPL statt GPL). Rechteinhaber ist der GitHub-Name `Scharfzahn` (kein Klarname).
+  Webdienst betreiben (deshalb AGPL statt GPL). Rechteinhaber ist **CraftCode Studios** (so steht es auch in der Fußzeile des Schulplaners; kein Klarname im Repo).
 - Name „Geoquest“ und Logo sind laut `NOTICE.md` nicht mitlizenziert (AGPL §7).
 - **AGPL §13:** In der Oberfläche muss ein gut sichtbarer Link **„Quellcode“** zum Repository stehen (z. B. Fußzeile
   der Startseite und im Menü), damit Nutzer an den Quellcode kommen.
-- Kopfzeile in eigenen Quelldateien: `// SPDX-License-Identifier: AGPL-3.0-or-later` (JS/CSS/SQL passend kommentiert).
+- Kopfzeile in **jeder** eigenen Quelldatei (JS/CSS/SQL/HTML passend kommentiert):
+  `// Copyright (C) 2026 CraftCode Studios` und `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+  In der Oberfläche (Fußzeile): „© 2026 CraftCode Studios“ plus Link „Quellcode“.
 - Bibliotheken und Schriften von Dritten behalten ihre eigene Lizenz (OFL, MIT …). Sobald `vendor/` oder `fonts/`
   befüllt werden, **`THIRD_PARTY.md`** anlegen: Name, Version, Lizenz, Link, Lizenztext (OFL/MIT verlangen,
   dass der Hinweis mitgeliefert wird). MIT und OFL sind mit der AGPL vereinbar.
