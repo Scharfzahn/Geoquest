@@ -11,6 +11,8 @@ Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und
 - Kein GeoGuessr-Logo, -Name, keine proprietäre Schrift/Icons/Grafiken (Marken/Urheberrecht von GeoGuessr AB). Layout, Farbstimmung, Bedienung,
   Animationen und Spielmechanik dürfen nah am Original sein. Icons/Logo selbst zeichnen (SVG), freie Schrift
   (OFL, selbst gehostet unter `fonts/`, **keine** Google-Fonts-CDN wegen DSGVO).
+- **Schrift:** GeoGuessr nutzt „Neo Sans“ (kommerziell, nicht kopieren). Wir nehmen **Exo 2** (OFL), dem Original am
+  ähnlichsten: Überschriften, Buttons, Beschriftungen und Zahlen **kursiv**, Fließtext aufrecht.
 
 ## Lizenz
 
@@ -117,7 +119,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 
 - [x] Schulplaner: Partner-Anmeldung (Branch `claude/geoquest-anmeldung`)
 - [x] Supabase: Schema, RLS, Spiellogik (getestet), Edge Function `schulplaner-login`
-- [ ] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons
+- [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`)
 - [ ] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
 - [ ] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop)
 - [ ] Frontend 4: Lobby/Party in Echtzeit, Rangliste
@@ -132,3 +134,34 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
   bis eine Abdeckung gefunden ist; Ort + `pano_id` an `start_game`/`advance_round` übergeben.
 - Jede neue Ansicht bekommt Animationen (Einblenden, Pin-Drop, Linie zeichnen, Punkte hochzählen, HP-Balken);
   `prefers-reduced-motion` respektieren.
+
+## Frontend – Stand nach Schritt 1 (so ist es gebaut)
+
+Dateien (alles ohne Build, `python3 -m http.server 8080` im Repo-Ordner genügt zum Ansehen):
+
+- `index.html` – Rahmen: Kopfzeile (Logo, `#header-user` = freier Platz für Login/Profil, Menü), `<main id="main">` mit
+  `<div id="view">`, Fußzeile mit „Quellcode“-Link (AGPL §13, Adresse aus `js/config.js`).
+- `css/tokens.css` (Schrift, Farben, Abstände, Bewegung) · `base.css` · `layout.css` · `components.css` · `styleguide.css`.
+- `js/config.js` – Supabase-URL/Key, **`googleMapsKey` (leer, Noah trägt ihn ein)**, `schulplanerUrl`, `repoUrl`.
+- `js/supabase.js` – exportiert `sb` (Client aus lokalem `vendor/supabase.js`, PKCE-Flow, damit OAuth mit `?code=` statt
+  `#access_token` zurückkommt und das Hash-Routing nicht stört).
+- `js/router.js` – Routen `#/`, `#/lobby/CODE`, `#/spiel/CODE`, `#/styleguide`, sonst 404. **Hashes ohne führendes `#/`
+  (z. B. `#sp=…`, `#sp_abbruch=1`, `#error=…`) werden ignoriert**; der Login-Code liest sie selbst und entfernt sie per
+  `history.replaceState`. Eine Ansicht ist ein Modul mit `export const title`, optional `export const chrome = 'game'`
+  (blendet Kopf-/Fußzeile aus) und `export function mount(root, { params })`, das optional eine Aufräum-Funktion
+  zurückgibt. Neue Ansicht = Datei in `js/views/` + Eintrag in `ROUTES`.
+- `js/ui/` – `dom.js` (das Template-Tag `html` escaped automatisch, `render`, `toEl`, `fmtNum`, `fmtMult`), `icons.js` (`icon('pin')`),
+  `toast.js` (`toast.success(...)`), `dialog.js` (`openDialog`, `confirmDialog`), `avatar.js`, `hp.js` (`hpBar`, `setHp`,
+  `damage` – HP-Balken mit Geister-Segment, Wackeln, Schadenszahl), `motion.js` (`countUp`, `animateScore`, `replayClass`,
+  `prefersReducedMotion`), `menu.js`.
+- `img/` – `logo.svg` (Wortmarke in Pfaden), `logo-mark.svg`, `favicon.svg`, `icons.svg` (Sprite, 22 Icons:
+  pin, flag, compass, clock, trophy, heart, crown, check, zoom-in, zoom-out, map, user, logout, copy, play, swords, group,
+  menu, close, external, info, alert).
+- `THIRD_PARTY.md` – Exo 2 (OFL) und supabase-js (MIT) mit Lizenztext. Neue Fremdbibliotheken dort ergänzen.
+
+Komponenten-CSS (alle in `css/components.css`, Demo in `#/styleguide`): `.btn` (`--success`, `--secondary`, `--ghost`,
+`--danger`, `--sm/--lg/--icon/--block`, `.is-loading`), `.card`, `.input`/`.select`/`.switch`/`.segmented`/`.range`/
+`.code-input`, `.dialog`, `.toast`, `.avatar`, `.progress` (`--countdown`), `.round-bar`, `.hud-stat`/`.timer`,
+`.score-bar`, `.hp-bar` (+ `.duel-hud`), `.badge`, `.mult-badge[data-level=1–4]`, `.spinner`, `.pin-loader`.
+Alle Animationen respektieren `prefers-reduced-motion` (Countdown-Leisten laufen weiter, Spinner pulsieren statt zu drehen).
+Beim Testen mit Playwright: Server auf `127.0.0.1:8080`, keine Konsolenfehler, Mobil-Layout 360–390 px ohne seitliches Scrollen.

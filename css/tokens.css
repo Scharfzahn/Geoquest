@@ -1,0 +1,127 @@
+/* Copyright (C) 2026 CraftCode Studios */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Geoquest – Design-Token: Schrift, Farben, Abstände, Bewegung */
+
+/* Exo 2 (Variable, normal + kursiv), SIL OFL 1.1 – selbst gehostet, siehe THIRD_PARTY.md */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/exo-2-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/exo-2-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Exo 2";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/exo-2-latin-ext-wght-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Exo 2";
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/exo-2-latin-wght-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Schrift */
+  --font: "Exo 2", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Hintergründe (dunkles Lila-Blau) */
+  --bg-deep: #0a0a24;
+  --bg-base: #14143c;
+  --bg-raised: #1c1c52;
+  --bg-card: #25255f;
+  --bg-card-hi: #30307a;
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --veil: rgba(8, 8, 32, 0.55);
+
+  /* Lila (Akzent) */
+  --purple-200: #d4c8ff;
+  --purple-300: #b7a2ff;
+  --purple-400: #9677f0;
+  --purple-500: #7950e5;
+  --purple-600: #5f3dc4;
+  --purple-700: #43299a;
+
+  /* Gelb (Hauptbutton) */
+  --yellow-300: #ffe98f;
+  --yellow-400: #fed843;
+  --yellow-500: #f4c20d;
+  --yellow-700: #a97d00;
+
+  /* Grün (Bestätigen / Raten) */
+  --green-300: #b4ea84;
+  --green-400: #7fd33a;
+  --green-500: #6cb928;
+  --green-700: #3b7a0b;
+
+  /* Rot / Orange (Schaden, Fehler) */
+  --red-400: #ff6b72;
+  --red-500: #e5484d;
+  --red-700: #8f1f25;
+  --orange-400: #ff9a3d;
+  --orange-500: #f07a12;
+  --blue-400: #5cc8ff;
+
+  /* Text */
+  --text: #ffffff;
+  --text-muted: #bcbce6;
+  --text-dim: #8e8ec4;
+  --text-on-light: #14143c;
+
+  /* Form */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* Abstände */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+
+  /* Schatten */
+  --shadow-card: 0 24px 48px -24px rgba(0, 0, 8, 0.7), 0 2px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-pop: 0 30px 80px -20px rgba(0, 0, 8, 0.85);
+  --glow-purple: 0 0 0 4px rgba(121, 80, 229, 0.38);
+  --glow-yellow: 0 0 0 4px rgba(254, 216, 67, 0.4);
+
+  /* Bewegung */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 0.15s;
+  --t-med: 0.3s;
+  --t-slow: 0.6s;
+
+  /* Ebenen */
+  --z-header: 50;
+  --z-menu: 60;
+  --z-dialog: 100;
+  --z-toast: 200;
+
+  --header-h: 68px;
+}

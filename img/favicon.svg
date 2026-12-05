@@ -1,0 +1,24 @@
+<!--
+  Copyright (C) 2026 CraftCode Studios
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Geoquest-Logo. Name und Logo sind laut NOTICE.md nicht mitlizenziert (AGPL §7).
+  Wortmarke: Exo 2 ExtraBold Italic (SIL OFL 1.1), in Pfade umgewandelt.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="gf-g" x1="12" y1="4" x2="52" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9a78ff"/><stop offset="1" stop-color="#3c2796"/>
+    </linearGradient>
+    <linearGradient id="gf-p" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f5b800"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#gf-g)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.6">
+    <ellipse cx="32" cy="32" rx="12" ry="30"/>
+    <path d="M2.5 32h59M6 19h52M6 45h52"/>
+  </g>
+  <ellipse cx="32" cy="52.5" rx="10" ry="3.2" fill="#1a1050" fill-opacity=".45"/>
+  <path transform="translate(8 5) scale(2)" fill="url(#gf-p)" fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 4.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z"/>
+  <path d="M17 17a20 20 0 0 1 12-9" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  Copyright (C) 2026 CraftCode Studios
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Geoquest – Quellcode: siehe Link „Quellcode“ in der Fußzeile.
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Geoquest</title>
+  <meta name="description" content="Geoquest – das Entdecker-Spiel für dich und deine Freunde: Lass dich irgendwo auf der Erde absetzen und rate, wo du bist.">
+  <meta name="theme-color" content="#14143c">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+
+  <link rel="preload" href="fonts/exo-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/exo-2-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/styleguide.css">
+</head>
+<body>
+  <a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Zum Inhalt springen</a>
+
+  <div class="app">
+    <header class="app-header">
+      <div class="app-header__inner">
+        <a class="logo" href="#/" aria-label="Geoquest – zur Startseite"><img src="img/logo.svg" alt="" width="187" height="40"></a>
+        <span class="app-header__spacer"></span>
+        <!-- Frontend 2: Anmelde-Knopf bzw. Profil-Avatar -->
+        <div class="app-header__slot" id="header-user"></div>
+        <div class="menu-wrap">
+          <button class="btn btn--ghost btn--icon btn--round" id="menu-button" type="button" aria-label="Menü" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-menu"/></svg>
+          </button>
+          <nav class="menu" id="menu" aria-label="Hauptmenü" hidden>
+            <a class="menu__item" href="#/" data-route="/"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-flag"/></svg>Startseite</a>
+            <a class="menu__item" href="#/styleguide" data-route="/styleguide"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-compass"/></svg>Design-System</a>
+            <div class="menu__sep" role="separator"></div>
+            <a class="menu__item" href="https://github.com/Scharfzahn/Geoquest" data-repo-link target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-external"/></svg>Quellcode</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main" id="main" tabindex="-1">
+      <div id="view" aria-live="polite">
+        <noscript><div class="container page"><div class="card"><h1 class="h2">JavaScript wird gebraucht</h1><p class="muted" style="margin-top:8px">Geoquest läuft im Browser und braucht dafür JavaScript. Bitte aktiviere es und lade die Seite neu.</p></div></div></noscript>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <div class="app-footer__inner">
+        <span><span data-copyright>© 2026 CraftCode Studios</span> · Lizenz <span data-license>AGPL-3.0-or-later</span></span>
+        <nav class="app-footer__links" aria-label="Fußzeile">
+          <a href="https://github.com/Scharfzahn/Geoquest" data-repo-link target="_blank" rel="noopener">Quellcode</a>
+          <a href="#/styleguide">Design-System</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Supabase-JS (MIT) lokal aus vendor/, kein CDN; setzt window.supabase -->
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
