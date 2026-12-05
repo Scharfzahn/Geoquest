@@ -1,0 +1,118 @@
+# Geoquest – Hinweise für Claude
+
+Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und Oberfläche auf **Deutsch**.
+
+## Arbeitsweise (vereinbart)
+
+- **Nach jedem Schritt:** committen, auf den Branch `claude/laughing-gates-hfuile` pushen und Noah einen
+  **fertigen Prompt für den nächsten Schritt** geben (kopierbarer Codeblock). Noah führt das in einem neuen
+  Chat weiter, um Credits zu sparen. Deshalb gilt: alles Wichtige steht hier und im Code, nicht nur im Chat.
+- Keine Pull Requests, außer Noah verlangt es.
+- Kein GeoGuessr-Logo, -Name, keine proprietäre Schrift/Icons/Grafiken. Layout, Farbstimmung, Bedienung,
+  Animationen und Spielmechanik dürfen nah am Original sein. Icons/Logo selbst zeichnen (SVG), freie Schrift
+  (OFL, selbst gehostet unter `fonts/`, **keine** Google-Fonts-CDN wegen DSGVO).
+
+## Entscheidungen
+
+- **Hosting:** GitHub Pages (reines HTML/CSS/JS, kein Build nötig, ES-Module) + **Supabase** (Auth, Postgres,
+  Realtime, Edge Function). Kein eigener Server. (Das Repo ist privat – GitHub Pages für private Repos braucht
+  einen bezahlten Plan, sonst Repo öffentlich machen. Es stehen keine Geheimnisse im Repo.)
+- **Karten/Street View:** Google Maps JavaScript API (Key kommt aus `js/config.js`, per HTTP-Referrer auf die
+  Pages-Domain beschränken). Nur über die offiziellen APIs, mit sichtbarem Google-Logo, nichts zwischenspeichern.
+- **Login (nur diese zwei):**
+  1. **Twitch** über Supabase Auth. Erlaubt sind nur Konten, deren **Twitch-ID** in der Tabelle
+     `allowed_twitch_ids` steht (nur IDs, keine Namen). `rpc('ensure_profile')` prüft das nach dem Login.
+  2. **Schulplaner** (Noahs anderes Projekt, Repo `Scharfzahn/Schulplaner-`, läuft auf einem Raspberry Pi unter
+     `https://schulplaner.cyou`). Ablauf siehe unten.
+- Spiellogik liegt **in der Datenbank** (RPC-Funktionen). Der Browser schreibt nie direkt in Tabellen.
+
+## Supabase-Projekt
+
+- Name **Geoquest**, Ref `wthwrvdvamqlpwsrxrkj`, Region eu-central-1, Organisation „Foody Org“
+  (eigenes Projekt, getrennt von Foody und WerMachtWas).
+- URL `https://wthwrvdvamqlpwsrxrkj.supabase.co`
+- Publishable Key `sb_publishable_iBXxjOruyoWYxA3KyedDOQ_3dOV-r6S` (öffentlich, darf ins Frontend)
+- Migrationen: `supabase/migrations/` (bereits angewendet). Neue Änderungen als neue Datei **und** per
+  Supabase-MCP `apply_migration`.
+- Edge Function: `supabase/functions/schulplaner-login/index.ts` (deployt, `verify_jwt=false`).
+
+### Datenbank (Kurzfassung)
+
+Tabellen: `profiles`, `allowed_twitch_ids`, `used_nonces`, `games`, `game_players`, `rounds`, `guesses`.
+Alle mit RLS, nur Lesen für freigeschaltete Spieler (`is_player()`), Schreiben nur über RPC:
+
+| RPC | Zweck |
+| --- | --- |
+| `ensure_profile()` | nach Twitch-Login Profil anlegen (prüft Allowlist) |
+| `create_game(mode, settings)` | `mode`: `solo` / `party` / `duel`; liefert Raum mit 6-stelligem `code` |
+| `join_game(code)`, `leave_game(game_id)`, `update_settings(game_id, settings)` | Lobby |
+| `start_game(game_id, lat, lng, pano)` | Host startet; **der Client sucht den Ort** (Street-View-Abdeckung prüfen) |
+| `submit_guess(round_id, lat, lng)` | Tipp; Server rechnet Distanz/Punkte, löst Runde auf, wenn alle geraten haben |
+| `finish_round(round_id, force)` | Zeit abgelaufen → jeder Mitspieler darf auflösen (Server prüft die Uhr) |
+| `advance_round(game_id, from_round, lat, lng, pano)` | nächste Runde (Party/Solo: nur Host; Duell: jeder, 4 s nach Auflösung); idempotent |
+| `server_time()` | Uhrabgleich für Countdowns |
+
+Realtime: `games`, `game_players`, `rounds`, `guesses` sind in der Publication. **Empfehlung:** bei jedem Event
+den Spielstand neu laden (klein, robust), nicht einzelne Events zusammensetzen.
+
+`settings` (JSON): `rounds` (1–20, Duell 0 = unbegrenzt), `time_limit_s` (0 = keins, sonst 10–600; Standard Party 120,
+Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlaubt – **nur im Client erzwingen**),
+`start_hp` 6000, `guess_countdown_s` 15, `map_size_km` 14916.862.
+
+### Spielregeln (so implementiert)
+
+- Punkte = `5000 · e^(−10 · Entfernung_km / 14916.862)`, bis 25 m volle 5000. 5 Runden → max. 25 000.
+- Duell (genau 2 Spieler): 6000 HP je Spieler. Nach jeder Runde verliert der Schlechtere
+  `(Punkte des Besseren − eigene Punkte) × Multiplikator` HP (Runde 1–2 ×1, 3–4 ×1,5, 5–6 ×2, 7–8 ×2,5 …).
+  Nach dem ersten Tipp bekommt der Gegner 15 s. Wer nicht tippt, bekommt 0 Punkte. 0 HP = verloren.
+  Aufgeben (`leave_game` im Duell) = Niederlage.
+- Party/Solo: feste Rundenzahl, Summe der Punkte, Rangliste. Runde endet, sobald alle geraten haben oder die Zeit um ist.
+- Tipps der anderen sind erst nach Auflösung der Runde lesbar (RLS). „Hat schon geraten“-Haken über
+  `game_players.guessed_round = games.current_round`.
+
+## Schulplaner-Anmeldung (fertig, Schulplaner-Seite gepusht)
+
+- Im Schulplaner-Repo, Branch **`claude/geoquest-anmeldung`** (noch nicht gemergt; Noah mergt und führt
+  `~/Schulplaner/deploy/update.sh` auf dem Pi aus): Partner „geoquest“, Seite `/verbinden/geoquest`,
+  Verwaltung → Einstellungen → Karte „Geoquest“ (Einschalten zeigt den Schlüssel **einmal**).
+- Ablauf: Frontend öffnet `https://schulplaner.cyou/verbinden/geoquest?zurueck=<Geoquest-URL>&state=<nonce>&server=<Name>`
+  (`nonce`: 16–80 Zeichen `[A-Za-z0-9_-]`, im Browser (sessionStorage) merken). Nach „Erlauben“ landet man auf
+  `<zurueck>#sp=<ausweis>&state=<nonce>`; bei Abbruch `#sp_abbruch=1&state=<nonce>`. `zurueck` muss mit der im
+  Schulplaner eingetragenen Adresse beginnen (Standard `https://scharfzahn.github.io/Geoquest/`).
+- Der Browser schickt `{ausweis, nonce}` per POST an die Edge Function `schulplaner-login`; Antwort `{token_hash, name}`;
+  dann `supabase.auth.verifyOtp({ token_hash, type: 'magiclink' })` → Sitzung. Der Hash-Teil gehört **sofort** per
+  `history.replaceState` aus der Adresszeile entfernt, und das Routing der App darf `#sp=` nicht als Route lesen.
+- Der Ausweis ist HMAC-SHA256-signiert, 2 Minuten gültig, einmal benutzbar (`used_nonces`).
+
+## Was Noah noch selbst tun muss (nichts davon im Chat teilen)
+
+1. **Twitch:** App auf dev.twitch.tv anlegen; Client-ID/Secret im Supabase-Dashboard unter Authentication →
+   Providers → Twitch eintragen. Redirect-URL ist `https://wthwrvdvamqlpwsrxrkj.supabase.co/auth/v1/callback`.
+   Authentication → URL Configuration: Site URL = Pages-Adresse, `http://localhost:8080` als weitere Redirect-URL.
+2. **Allowlist:** `insert into allowed_twitch_ids (twitch_id, note) values ('12345678', 'Noah');` (SQL-Editor).
+3. **Schulplaner-Schlüssel:** Schulplaner-Branch mergen, `update.sh`, in den Einstellungen „Geoquest“ einschalten,
+   Schlüssel kopieren → Supabase → Edge Functions → Secrets: `SCHULPLANER_KEY` (und optional `ALLOWED_ORIGINS`,
+   Standard `https://scharfzahn.github.io`; localhost ist immer erlaubt).
+4. **Google-API-Key:** Maps JavaScript API aktivieren (Abrechnung nötig), Key auf die Pages-Domain beschränken
+   (HTTP-Referrer), in `js/config.js` eintragen.
+5. Optional: Authentication → Sign In / Providers → „Confirm email“ aktiv lassen (Standard).
+
+## Stand / Fahrplan
+
+- [x] Schulplaner: Partner-Anmeldung (Branch `claude/geoquest-anmeldung`)
+- [x] Supabase: Schema, RLS, Spiellogik (getestet), Edge Function `schulplaner-login`
+- [ ] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons
+- [ ] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
+- [ ] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop)
+- [ ] Frontend 4: Lobby/Party in Echtzeit, Rangliste
+- [ ] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation)
+- [ ] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff
+
+## Frontend-Konventionen (geplant)
+
+- Kein Build: `index.html`, `css/`, `js/` (ES-Module), `fonts/`, `img/`. Hash-Routing (`#/`, `#/lobby/CODE`, `#/spiel/CODE`).
+- Supabase-JS lokal vendoren (`vendor/`) statt CDN, wenn möglich.
+- Ortssuche im Client: zufällige Koordinate → `StreetViewService.getPanorama({location, radius, source: OUTDOOR})`,
+  bis eine Abdeckung gefunden ist; Ort + `pano_id` an `start_game`/`advance_round` übergeben.
+- Jede neue Ansicht bekommt Animationen (Einblenden, Pin-Drop, Linie zeichnen, Punkte hochzählen, HP-Balken);
+  `prefers-reduced-motion` respektieren.
