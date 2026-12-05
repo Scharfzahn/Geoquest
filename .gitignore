@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 *.log
 .env
+
+# Übrig gebliebene Testschrift (nicht verwendet, nicht im Repo)
+fonts/rubik-*
