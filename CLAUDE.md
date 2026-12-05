@@ -8,18 +8,23 @@ Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und
   **fertigen Prompt für den nächsten Schritt** geben (kopierbarer Codeblock). Noah führt das in einem neuen
   Chat weiter, um Credits zu sparen. Deshalb gilt: alles Wichtige steht hier und im Code, nicht nur im Chat.
 - Keine Pull Requests, außer Noah verlangt es.
-- Kein GeoGuessr-Logo, -Name, keine proprietäre Schrift/Icons/Grafiken. Layout, Farbstimmung, Bedienung,
+- Kein GeoGuessr-Logo, -Name, keine proprietäre Schrift/Icons/Grafiken (Marken/Urheberrecht von GeoGuessr AB). Layout, Farbstimmung, Bedienung,
   Animationen und Spielmechanik dürfen nah am Original sein. Icons/Logo selbst zeichnen (SVG), freie Schrift
   (OFL, selbst gehostet unter `fonts/`, **keine** Google-Fonts-CDN wegen DSGVO).
 
 ## Lizenz
 
-- `LICENSE` = „Alle Rechte vorbehalten“ (source-available, Deutsch + Englisch): ansehen ja, kopieren/verändern/
-  selbst betreiben/KI-Training nein. Rechteinhaber ist der GitHub-Name `Scharfzahn` (kein Klarname im Repo).
+- **AGPL-3.0-or-later** (`LICENSE` = offizieller Text, `NOTICE.md` = Kurzfassung auf Deutsch). Gewollt ist: Andere dürfen
+  den Code nutzen und ändern, müssen Verbesserungen aber unter AGPL zurückgeben – auch wenn sie ihn nur als
+  Webdienst betreiben (deshalb AGPL statt GPL). Rechteinhaber ist der GitHub-Name `Scharfzahn` (kein Klarname).
+- Name „Geoquest“ und Logo sind laut `NOTICE.md` nicht mitlizenziert (AGPL §7).
+- **AGPL §13:** In der Oberfläche muss ein gut sichtbarer Link **„Quellcode“** zum Repository stehen (z. B. Fußzeile
+  der Startseite und im Menü), damit Nutzer an den Quellcode kommen.
+- Kopfzeile in eigenen Quelldateien: `// SPDX-License-Identifier: AGPL-3.0-or-later` (JS/CSS/SQL passend kommentiert).
 - Bibliotheken und Schriften von Dritten behalten ihre eigene Lizenz (OFL, MIT …). Sobald `vendor/` oder `fonts/`
   befüllt werden, **`THIRD_PARTY.md`** anlegen: Name, Version, Lizenz, Link, Lizenztext (OFL/MIT verlangen,
-  dass der Hinweis mitgeliefert wird).
-- Kopfzeile in eigenen Quelldateien (JS/CSS): `// © 2026 Scharfzahn – alle Rechte vorbehalten, siehe LICENSE`.
+  dass der Hinweis mitgeliefert wird). MIT und OFL sind mit der AGPL vereinbar.
+- Beiträge anderer gehören diesen selbst und fallen unter dieselbe AGPL.
 
 ## Entscheidungen
 
