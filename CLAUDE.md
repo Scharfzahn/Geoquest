@@ -12,6 +12,15 @@ Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und
   Animationen und Spielmechanik dürfen nah am Original sein. Icons/Logo selbst zeichnen (SVG), freie Schrift
   (OFL, selbst gehostet unter `fonts/`, **keine** Google-Fonts-CDN wegen DSGVO).
 
+## Lizenz
+
+- `LICENSE` = „Alle Rechte vorbehalten“ (source-available, Deutsch + Englisch): ansehen ja, kopieren/verändern/
+  selbst betreiben/KI-Training nein. Rechteinhaber ist der GitHub-Name `Scharfzahn` (kein Klarname im Repo).
+- Bibliotheken und Schriften von Dritten behalten ihre eigene Lizenz (OFL, MIT …). Sobald `vendor/` oder `fonts/`
+  befüllt werden, **`THIRD_PARTY.md`** anlegen: Name, Version, Lizenz, Link, Lizenztext (OFL/MIT verlangen,
+  dass der Hinweis mitgeliefert wird).
+- Kopfzeile in eigenen Quelldateien (JS/CSS): `// © 2026 Scharfzahn – alle Rechte vorbehalten, siehe LICENSE`.
+
 ## Entscheidungen
 
 - **Hosting:** GitHub Pages (reines HTML/CSS/JS, kein Build nötig, ES-Module) + **Supabase** (Auth, Postgres,

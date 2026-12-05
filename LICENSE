@@ -1,0 +1,70 @@
+Geoquest – Lizenz / License
+
+Copyright (c) 2026 Scharfzahn. Alle Rechte vorbehalten. / All rights reserved.
+
+==========================================================================
+DEUTSCH
+==========================================================================
+
+Dieser Quellcode ist öffentlich einsehbar, aber NICHT frei nutzbar
+("source-available", keine Open-Source-Lizenz).
+
+Erlaubt ist:
+  - den Quellcode in diesem Repository ansehen und lesen,
+  - das Repository über die Funktionen von GitHub forken, soweit die
+    Nutzungsbedingungen von GitHub das vorsehen (nur zum Ansehen).
+
+Ohne vorherige schriftliche Erlaubnis des Rechteinhabers ist NICHT erlaubt:
+  - den Quellcode, das Design, die Texte, Grafiken, Icons, das Logo oder
+    sonstige Bestandteile ganz oder teilweise zu kopieren, zu verändern,
+    zu übersetzen, zu veröffentlichen, zu verteilen oder weiterzugeben,
+  - daraus abgeleitete Werke zu erstellen,
+  - die Software (auch verändert) selbst zu betreiben oder als Dienst
+    anzubieten, privat wie kommerziell,
+  - Teile davon in eigene Projekte zu übernehmen,
+  - den Namen "Geoquest" oder das Logo für eigene Angebote zu verwenden,
+  - den Code zum Training von KI-Modellen zu verwenden.
+
+Eine Erlaubnis gilt nur, wenn sie ausdrücklich und schriftlich erteilt wurde.
+
+Software und Daten von Dritten (z. B. Schriftarten, Bibliotheken im Ordner
+vendor/ oder fonts/) unterliegen ihren eigenen Lizenzen und sind von dieser
+Lizenz ausgenommen. Die Hinweise dazu stehen in THIRD_PARTY.md, sobald solche
+Bestandteile enthalten sind.
+
+DIE SOFTWARE WIRD "WIE SIE IST" BEREITGESTELLT, OHNE JEDE GEWÄHRLEISTUNG.
+DER RECHTEINHABER HAFTET NICHT FÜR SCHÄDEN, DIE AUS DER NUTZUNG ENTSTEHEN,
+SOWEIT DAS GESETZLICH ZULÄSSIG IST.
+
+==========================================================================
+ENGLISH
+==========================================================================
+
+This source code is publicly viewable but NOT freely usable
+("source-available", not an open-source license).
+
+Permitted:
+  - viewing and reading the source code in this repository,
+  - forking the repository using GitHub's features, to the extent GitHub's
+    Terms of Service provide for it (for viewing only).
+
+Without prior written permission of the copyright holder, you may NOT:
+  - copy, modify, translate, publish, distribute or share the source code,
+    design, texts, graphics, icons, logo or any other part, in whole or in
+    part,
+  - create derivative works,
+  - run the software (modified or not) yourself or offer it as a service,
+    whether privately or commercially,
+  - take parts of it into your own projects,
+  - use the name "Geoquest" or the logo for your own offerings,
+  - use the code to train AI models.
+
+Permission is only valid if granted expressly and in writing.
+
+Third-party software and data (for example fonts and libraries in the
+vendor/ or fonts/ folders) are subject to their own licenses and are excluded
+from this license. They are listed in THIRD_PARTY.md once included.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. THE
+COPYRIGHT HOLDER IS NOT LIABLE FOR ANY DAMAGES ARISING FROM ITS USE, TO THE
+EXTENT PERMITTED BY LAW.
