@@ -123,7 +123,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 - [x] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
 - [x] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop), Endabrechnung, Solo komplett spielbar
 - [x] Frontend 4: Lobby/Party in Echtzeit, Rangliste, Podium (Stand: siehe unten)
-- [ ] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation)
+- [x] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation, Endbildschirm, Revanche)
 - [ ] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff
 
 ## Frontend-Konventionen (geplant)
@@ -235,8 +235,7 @@ Verhalten / Entscheidungen:
   Handy (≤ 720 px): Rate-Karte = Bottom-Sheet („Karte“/„Zuklappen“ + „Raten“ schweben darüber/unten rechts); Ergebnis-Karte als Sheet, die Karte endet **darüber**, damit das Google-Logo sichtbar bleibt.
   Google-Logo/Quellenangaben werden nirgends überdeckt oder ausgeblendet (Standard-Anzeige der API).
 - **Realtime:** Kanal pro Spiel; steht er nicht (`onStatus(false)`), fragt die Ansicht alle 5 s selbst nach.
-- **Noch offen / Hinweis:** Duell (HP-Balken, Schadenszahl, Multiplikator-Anzeige, automatisches Weiter) ist **nicht** gebaut (Frontend 5); die Ansicht läuft für Duelle nur grundlegend (Rundenablauf, „Nächste Runde“ nach 4 s,
-  „Aufgeben“ beim Verlassen). Die Lobby für Party/Duell fehlt (Frontend 4). Mit Tastatur lässt sich nicht tippen (Google-Karte ohne Tastaturkürzel) – ggf. später ergänzen.
+- **Hinweis:** Duell siehe „Stand nach Schritt 5“. Mit Tastatur lässt sich nicht tippen (Google-Karte ohne Tastaturkürzel) – ggf. später ergänzen.
 - **Getestet** mit Playwright (Supabase-Mock mit nachgebauter Server-Logik + Google-Maps-Mock, die Testskripte liegen nicht im Repo): Solo-Komplettspiel (Lobby → 3 Runden → Endabrechnung, Punkte = Datenbank),
   Zeitablauf ohne Tipp (0 Punkte) bei 3 s Serverversatz, alle Einschränkungskombinationen (Zurücksetzen von Blick/Position/Zoom), Kompass/Zurück zum Start, Party (Warten → Auflösung per Realtime → Liste → nächste Runde, Nicht-Host),
   Fehler beim Tippen (Toast, Knopf frei), unbekannter Raum, beendetes Spiel, kein Key (Spiel + Lobby), abgelehnter Key; Desktop 1280×800, Mobil 360/375/390 px (kein seitliches Scrollen),
@@ -271,5 +270,37 @@ Verhalten / Entscheidungen:
   Klappt die Ortssuche nicht (oder fehlt der Maps-Key), erscheint die normale Lobby mit „Starten“. Solo hat serverseitig max. 1 Spieler (`join_game` lehnt andere ab).
 - **Duell-Lebenspunkte einstellbar:** Regler „Lebenspunkte“ (1.000–20.000, Schritt 500) in `js/settings-form.js` (Erstellen-Dialog und Lobby-„Ändern“), Anzeige in der Lobby; `settings.start_hp`.
   **Migration** `20261206000004_duel_start_hp.sql` (per MCP angewendet, getestet): `_clean_settings` übernimmt `start_hp` im Duell (auf 100 gerundet, begrenzt), `start_game` setzt `game_players.hp` beider Spieler auf `start_hp`.
-  Frontend 5 muss die HP-Balken also mit `settings.start_hp` als Maximum zeichnen (nicht fest 6000).
+  Die Duell-Ansicht (`js/game/duel.js`, `startHp()`) zeichnet die HP-Balken mit `settings.start_hp` als Maximum; die Revanche übernimmt die Lebenspunkte.
 
+
+
+## Frontend – Stand nach Schritt 5 (Duell)
+
+- **`js/game/duel.js`** (neu) – alles Duell-Spezifische, nur aus dem Spielstand abgeleitet (gerechnet wird auf dem Server in `_finish_round`):
+  `duelSides` (ich links, Gegner rechts), `startHp`, `multLevel` (×1→1, ×1,5→2, ×2→3, ab ×2,5→4 für `.mult-badge[data-level]`), `hpBefore(st, uid, roundNo)`,
+  `hpHistory` (Start, nach jeder Runde; Aufgeben hängt einen 0-Punkt an), `surrenderedId` (HP 0, ohne dass der Rundenschaden reicht = aufgegeben),
+  `roundDamage` + `damageFormula` („4.200 − 1.800 = 2.400 × 1,5 = 3.600 HP“, Wert = `guesses.damage`), `duelHudMarkup`/`updateDuelHud` (HP-Kopf `.duel-top`
+  mit zwei `hpBar`, Haken „hat getippt“, Countdown `.duel-countdown` mit `.progress--countdown`, per JS nach Serveruhr gefüllt: `rounds.ends_at`, Dauer `settings.guess_countdown_s`),
+  `duelResultMarkup` (Überschrift „Treffer! Du verlierst …“ / „Du triffst …“ / „Unentschieden – kein Schaden“ / „K.o.!“, zwei Zeilen mit Distanz/Punkten/−HP, Rechenweg),
+  `playHit` (Treffer: `damage()` aus `hp.js` = Geister-Segment + Schadenszahl + Wackeln, Avatar zuckt, roter Rand-Blitz `.duel-flash` + kurzes Vibrieren nur beim Getroffenen),
+  `duelFinalMarkup`/`animateDuelFinal` (Sieg/Niederlage nach `games.winner_id`, Grund „K.o. in Runde n“ / „… hat aufgegeben“, letzter Treffer auf den Verlierer, Kacheln,
+  HP-Verlauf als Liniendiagramm, Runden-Tabelle mit Multiplikator/Punkten/HP-Verlust, Knöpfe „Revanche“ und „Zur Startseite“).
+- `js/game/final.js`: Liniendiagramm als `lineChart(series, { meId, max, label, desc, colors })` herausgezogen (Party-Punkteverlauf und Duell-HP-Verlauf nutzen es).
+- `js/views/game.js` (Duell-Zweige, `get duel()`): Runde zeigt den HP-Kopf **statt** der Party-Spielerleiste; Knopf „Warten auf {Gegner} …“; Multiplikator poppt beim Rundenstart.
+  Läuft der 15-s-Countdown ab, greift wie bisher `timeUp` → `finish_round`. Ergebnis: HP-Balken starten beim Stand **vor** der Runde, nach Karte + Punkte-Balken kommt der Treffer.
+  **Weiter ohne Knopf:** beide zählen bis `finished_at + DUEL_AUTO_NEXT_MS` (8 s, Serveruhr; mindestens `DUEL_NEXT_DELAY_MS` = 4 s des Servers) „Nächste Runde in 3 …“ und rufen
+  dann `advance_round` (idempotent über `p_from_round`, bis zu 5 Versuche, danach Knopf als Rückfall); der Ort wird schon beim Ergebnis vorab gesucht. Ist das Duell entschieden,
+  bleibt der K.o. `DUEL_AUTO_FINAL_MS` (3,5 s) stehen, dann Endbildschirm (Knopf „Zum Endbildschirm“ geht sofort). Endet ein Spiel mitten in der Runde (Aufgeben), geht die Ansicht
+  direkt zum Endbildschirm; der Gegner bekommt einen Toast. Wer aufgibt (`bindExit` → `leave_game`), sieht danach selbst den Endbildschirm (Niederlage) statt der Startseite.
+  **Revanche:** `create_game('duel', {time_limit_s, moving, zooming, rotating})` wie im alten Spiel → Einladungslink (`inviteLink` aus `lobby.js`) in die Zwischenablage → Lobby.
+  Der Gegner wird **nicht** automatisch benachrichtigt (dafür bräuchte es eine Migration, z. B. Spalte `games.rematch_code`); er bekommt den Link vom Host.
+- `js/game/result-map.js`: neue Option `padTop` (Duell: Pins nicht unter den HP-Kopf legen).
+- CSS (`css/game.css`, Abschnitt „Duell“): `.duel-top` (Desktop ab 1100 px oben mittig zwischen HUD-Seiten, darunter unter dem HUD, Handy volle Breite; Kompass rückt im Duell nach unten),
+  `.duel-side`, `.duel-countdown`, `.duel-flash`, `.duel-rows`/`.duel-row`, `.duel-calc`, `.duel-next`, `.duel-top--static` (Endbildschirm), `.duel-stats`, `.duel-table`.
+  Bei `prefers-reduced-motion` laufen Countdowns weiter, Wackeln/Blitz/Vibrieren entfallen.
+- Lobby-Duell geprüft (keine Änderung nötig): „Warten auf Gegner“ bei 1 Spieler, Starten erst bei genau 2, dritter Spieler „Der Raum ist voll.“
+- Getestet mit Playwright (Supabase-Mock mit nachgebauter Server-Logik inkl. `_finish_round`/`_finish_game` fürs Duell, Google-Maps-Mock, zwei Spieler in getrennten Browser-Kontexten;
+  Skripte nicht im Repo): Lobby → Start → Countdown nach erstem Tipp bei beiden → Treffer mit Rechenweg (= Datenbankwerte) → automatisch nächste Runde (genau eine) →
+  Unentschieden → ×1,5 ab Runde 3 → K.o. → Sieg/Niederlage → Revanche (gleiche Einstellungen, Link kopiert); Zeitablauf ohne Tipp (0 Punkte, „kein Tipp“) mit 2,5 s Uhrversatz,
+  Neuladen mitten im Ergebnis, Aufgeben (beide Seiten, Toast, `winner_id`), Fehler-Toasts (Tipp, Revanche); Desktop 1280×800, Mobil 360/375 px ohne seitliches Scrollen,
+  `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen echtes Supabase/Google getestet.

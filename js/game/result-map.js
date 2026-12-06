@@ -18,10 +18,10 @@ function hue(name) {
 /**
  * @param {HTMLElement} el   Container der Karte
  * @param {object} maps      google.maps
- * @param {{ target:{lat,lng}, mine:{lat,lng}|null, others:Array<{lat,lng,name}>, padBottom:number }} data
+ * @param {{ target:{lat,lng}, mine:{lat,lng}|null, others:Array<{lat,lng,name}>, padBottom:number, padTop?:number }} data
  * @returns {{ map, done: Promise<void>, destroy() }}
  */
-export function createResultMap(el, maps, { target, mine, others = [], padBottom = 0 }) {
+export function createResultMap(el, maps, { target, mine, others = [], padBottom = 0, padTop = 96 }) {
   const reduced = prefersReducedMotion();
   const map = new maps.Map(el, {
     center: target,
@@ -46,7 +46,7 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
   if (mine) bounds.extend(mine);
   others.forEach((o) => bounds.extend(o));
   if (mine || others.length) {
-    map.fitBounds(bounds, { top: 96, left: 48, right: 48, bottom: padBottom + 32 });
+    map.fitBounds(bounds, { top: padTop, left: 48, right: 48, bottom: padBottom + 32 });
     maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 15) map.setZoom(15); });
   } else {
     map.setZoom(5);

@@ -371,3 +371,124 @@
 .round-table td.is-max { color: var(--yellow-400); font-weight: 900; }
 .round-table td.is-zero { color: var(--text-dim); }
 .round-table .round-table__sum { color: var(--text); font-weight: 900; font-style: italic; }
+
+/* ───────── Duell: HP-Kopf, Countdown, Treffer, Ergebnis, Endbildschirm ───────── */
+.duel-top {
+  position: absolute; z-index: 5; top: 72px; left: 0; right: 0; margin-inline: auto;
+  width: min(680px, 100% - 144px); /* links bleibt Platz für Kompass/Start */
+  display: grid; gap: var(--s-2);
+  padding: 10px 16px 12px; border-radius: var(--r-lg);
+  background: rgba(8, 8, 32, 0.76); border: 1px solid var(--line); backdrop-filter: blur(8px);
+  animation: rise-in 0.5s var(--ease-out) 0.2s both;
+}
+@media (min-width: 1100px) { .duel-top { top: 12px; width: min(620px, 100% - 560px); } }
+.duel-top .duel-hud { align-items: end; gap: var(--s-3); }
+.duel-top .hp-bar__track { height: 24px; }
+.duel-side { display: grid; gap: 6px; min-width: 0; }
+.duel-side__who { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.duel-side--right .duel-side__who { flex-direction: row-reverse; text-align: right; }
+.duel-side__avatar { position: relative; display: grid; flex: none; }
+.duel-side__avatar .avatar { --size: 30px; }
+.duel-side__avatar.is-pop { animation: strip-pop 0.6s var(--ease-spring); }
+.duel-side__check {
+  position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center;
+  width: 16px; height: 16px; border-radius: 50%; background: var(--green-400); color: #0d2503; border: 2px solid #0b0b2a;
+  transform: scale(0); transition: transform var(--t-med) var(--ease-spring);
+}
+.duel-side__check .icon { width: 10px; height: 10px; }
+.duel-side.is-done .duel-side__check { transform: scale(1); }
+.duel-side__name { min-width: 0; font-weight: 800; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-side__you { color: var(--text-muted); font-weight: 700; font-size: 0.85em; }
+.duel-side.is-hit .duel-side__avatar { animation: duel-avatar-hit 0.6s var(--ease-out); }
+.duel-side.is-ko .avatar { filter: grayscale(1) brightness(0.7); }
+.duel-side.is-ko .duel-side__name { color: var(--text-dim); text-decoration: line-through; text-decoration-color: var(--red-400); }
+@keyframes duel-avatar-hit {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-5px) rotate(-8deg) scale(0.92); filter: brightness(2) saturate(0); }
+  45% { transform: translateX(4px) rotate(6deg); }
+  70% { transform: translateX(-2px); }
+}
+
+/* Countdown nach dem ersten Tipp */
+.duel-countdown { display: grid; gap: 4px; }
+.duel-countdown[hidden] { display: none; }
+.duel-countdown__label { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.85rem; font-weight: 800; font-style: italic; color: var(--yellow-400); }
+.duel-countdown.is-urgent .duel-countdown__label { color: var(--red-400); }
+.duel-countdown .progress { height: 8px; }
+.duel-countdown .progress__fill { transition: transform 0.25s linear; }
+.duel-countdown.is-pop { animation: duel-cd-in 0.5s var(--ease-spring); }
+@keyframes duel-cd-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* Ich wurde getroffen: roter Rand-Blitz */
+.duel-flash {
+  position: absolute; inset: 0; z-index: 9; pointer-events: none;
+  box-shadow: inset 0 0 140px 50px rgba(229, 72, 77, 0.8);
+  animation: duel-flash 0.9s ease-out forwards;
+}
+@keyframes duel-flash { from { opacity: 1; } to { opacity: 0; } }
+.duel-bad { color: var(--red-400); }
+
+/* Ergebnis-Karte im Duell */
+.duel-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.duel-row {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto 4.6em; align-items: center; gap: var(--s-3);
+  padding: 6px 10px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.05);
+}
+.duel-row.is-me { background: rgba(121, 80, 229, 0.35); }
+.duel-row__name { font-weight: 800; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel-row__dist { font-size: 0.85rem; color: var(--text-muted); font-weight: 700; }
+.duel-row__pts { font-weight: 900; font-style: italic; color: var(--yellow-400); min-width: 3.6em; text-align: right; }
+.duel-row__dmg { font-weight: 900; font-style: italic; color: var(--red-400); text-align: right; }
+.duel-row.is-loser { box-shadow: inset 3px 0 0 var(--red-400); }
+.duel-row.is-winner { box-shadow: inset 3px 0 0 var(--green-400); }
+.duel-calc {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px var(--s-3);
+  margin: 0; padding: 8px 12px; border-radius: var(--r-md); text-align: center;
+  background: rgba(229, 72, 77, 0.12); border: 1px dashed rgba(255, 107, 114, 0.45);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.4s var(--ease-out), transform 0.4s var(--ease-out);
+}
+.duel-calc.is-shown { opacity: 1; transform: none; }
+.duel-calc__label { font-size: 0.7rem; font-weight: 800; font-style: italic; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.duel-calc__math { font-weight: 800; font-style: italic; }
+.duel-next { display: grid; gap: var(--s-2); }
+.duel-next__text { display: flex; align-items: center; justify-content: center; gap: var(--s-2); margin: 0; font-weight: 800; font-style: italic; color: var(--text-muted); }
+.duel-next__sec { color: var(--yellow-400); font-size: 1.25rem; }
+.duel-next .progress { height: 10px; }
+.duel-next .progress__fill { transition: transform 0.2s linear; }
+.duel-next .btn { width: 100%; }
+
+/* Endbildschirm */
+.duel-top.duel-top--static { position: relative; top: auto; left: auto; right: auto; width: auto; margin: 0; z-index: auto; background: rgba(0, 0, 0, 0.2); backdrop-filter: none; animation: none; padding: var(--s-4); }
+.duel-top--static .hp-bar__track { height: 30px; }
+.duel-top--static .duel-side__avatar .avatar { --size: 40px; }
+.duel-final__badge.is-loser { color: #fff; background: linear-gradient(145deg, var(--red-400), var(--red-500)); box-shadow: 0 6px 0 var(--red-700), 0 18px 30px -10px rgba(0, 0, 0, 0.6); }
+.duel-final__title { font-size: clamp(2.2rem, 7vw, 3.4rem); }
+.duel-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.duel-stats .stat { padding: var(--s-3) var(--s-4); }
+.duel-stats .stat__value { font-size: 1.35rem; }
+.duel-table td, .duel-table th { text-align: right; }
+.duel-table td.duel-table__me { color: var(--red-400); font-weight: 900; }
+.duel-table td.duel-table__opp { color: var(--green-400); font-weight: 900; }
+
+@media (max-width: 720px) {
+  .duel-top { top: 64px; left: 12px; right: 12px; width: auto; margin: 0; padding: 8px 10px 10px; }
+  .game--duel .game__tools { top: 188px; }
+  .duel-row { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+  .duel-row__dist { display: none; }
+}
+@media (max-width: 640px) { .duel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  /* Auch auf dem Handy: links ich, Mitte Multiplikator (kompakt), rechts Gegner */
+  .duel-top .duel-hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--s-2); }
+  .duel-top .duel-hud > .mult-badge { grid-column: auto; grid-row: auto; justify-self: center; padding: 3px; gap: 0; }
+  .duel-top .mult-badge__label { display: none; }
+  .duel-top .mult-badge__value { font-size: 0.92rem; min-width: 2.7em; padding: 0.4em 0.55em; }
+  .duel-top .hp-bar__track { height: 20px; }
+  .duel-top .hp-bar__value { font-size: 0.72rem; }
+  .duel-side__avatar .avatar { --size: 26px; }
+  .duel-side__name { font-size: 0.85rem; }
+  .duel-top--static .duel-side__avatar .avatar { --size: 32px; }
+  .duel-top--static .mult-badge__label { display: none; }
+}
+/* Schadenszahl im Duell-Kopf unter dem Balken aufsteigen lassen (oben ist kein Platz) */
+.duel-top .hp-damage { top: auto; bottom: -38px; }
