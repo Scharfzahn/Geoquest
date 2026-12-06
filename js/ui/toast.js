@@ -61,3 +61,5 @@ toast.success = (m, o) => toast(m, { ...o, type: 'success' });
 toast.error = (m, o) => toast(m, { ...o, type: 'error', duration: o?.duration ?? 8000 });
 toast.warning = (m, o) => toast(m, { ...o, type: 'warning' });
 toast.info = (m, o) => toast(m, { ...o, type: 'info' });
+/** Alle Info-Hinweise schließen (z. B. „Mia ist beigetreten.“ aus der Lobby, wenn das Spiel startet). */
+toast.clearInfo = () => document.querySelectorAll('.toast-region .toast--info .toast__close').forEach((b) => b.click());

@@ -10,7 +10,7 @@ let counter = 0;
 /**
  * Dialog öffnen. Gibt ein Promise mit dem `value` des gedrückten Buttons zurück
  * (null, wenn per Esc, Schließen-Knopf oder Klick daneben geschlossen).
- * body: HTML (html`…`) oder Text. actions: [{ label, value, variant: 'primary'|'success'|'secondary'|'ghost'|'danger' }]
+ * body: HTML (html`…`) oder Text. actions: [{ label, value, variant: 'primary'|'success'|'secondary'|'ghost'|'danger', autofocus? }]
  * (leer lassen, wenn der Inhalt eigene Knöpfe mitbringt, z. B. ein Formular).
  * Das Promise hat zusätzlich `.el` (das <dialog>) und `.close(value)` zum Schließen von außen.
  */
@@ -23,7 +23,7 @@ export function openDialog({ title, body = '', actions = [{ label: 'OK', value: 
         <h2 class="dialog__title" id="${id}-t">${title}</h2>
         <div class="dialog__body" id="${id}-b">${body}</div>
         ${actions.length ? html`<div class="dialog__actions">
-          ${actions.map((a, i) => html`<button type="button" class="btn btn--${a.variant ?? 'primary'}" data-i="${i}">${a.label}</button>`)}
+          ${actions.map((a, i) => html`<button type="button" class="btn btn--${a.variant ?? 'primary'}" data-i="${i}" ${a.autofocus ? html`autofocus` : ''}>${a.label}</button>`)}
         </div>` : ''}
       </div>
     </dialog>`);
@@ -67,7 +67,8 @@ export async function confirmDialog({ title, message, confirmLabel = 'Bestätige
     title,
     body: html`<p>${message}</p>`,
     actions: [
-      { label: cancelLabel, value: false, variant: 'ghost' },
+      // Bei gefährlichen Aktionen (Aufgeben, Runde beenden) liegt der Fokus auf „Abbrechen“
+      { label: cancelLabel, value: false, variant: 'ghost', autofocus: danger },
       { label: confirmLabel, value: true, variant: danger ? 'danger' : 'primary' },
     ],
   });

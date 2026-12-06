@@ -22,7 +22,6 @@
 }
 .game--message { display: grid; place-items: center; padding: var(--s-4); background: transparent; position: fixed; }
 .game--message .loader { min-height: 0; }
-.game__notice { width: min(480px, 100%); justify-items: start; }
 
 /* Runde-Banner beim Start */
 .game__banner {
@@ -96,7 +95,8 @@
 }
 .guess-map__panel {
   position: relative; height: min(200px, 30vh);
-  border-radius: var(--r-lg); overflow: hidden;
+  /* unten fast eckig: Googles Logo und Quellenangaben sitzen in den unteren Ecken und dürfen nicht abgeschnitten werden */
+  border-radius: var(--r-lg) var(--r-lg) var(--r-sm) var(--r-sm); overflow: hidden;
   border: 3px solid rgba(255, 255, 255, 0.28);
   background: #12123a;
   box-shadow: var(--shadow-pop);
@@ -104,6 +104,18 @@
   transition: height var(--t-med) var(--ease-out), opacity var(--t-fast), border-color var(--t-fast);
 }
 .guess-map__map { position: absolute; inset: 0; }
+.guess-map__map:focus-visible { outline: 3px solid var(--yellow-400); outline-offset: -3px; border-radius: inherit; }
+/* Tastatur-Fokus in der Karte (auch auf Googles eigenem Fokus-Element): Rahmen gelb */
+.guess-map .guess-map__panel:has(.guess-map__map:focus-visible, .guess-map__map :focus-visible) { border-color: var(--yellow-400); }
+/* Fadenkreuz in der Kartenmitte, solange mit der Tastatur bedient wird (Enter setzt dort den Pin) */
+.guess-map__cross { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity var(--t-fast); }
+.guess-map__cross::before, .guess-map__cross::after {
+  content: ""; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  background: var(--yellow-400); box-shadow: 0 0 0 1px rgba(8, 8, 32, 0.85); border-radius: 2px;
+}
+.guess-map__cross::before { width: 28px; height: 3px; }
+.guess-map__cross::after { width: 3px; height: 28px; }
+.guess-map__map.is-keyboard + .guess-map__cross { opacity: 1; }
 @media (hover: hover) {
   .guess-map:hover, .guess-map:focus-within { width: min(580px, 52vw); }
   .guess-map:hover .guess-map__panel, .guess-map:focus-within .guess-map__panel { height: min(400px, 56vh); opacity: 1; border-color: var(--purple-300); }
@@ -121,7 +133,9 @@
 .guess-map__submit { width: 100%; }
 .guess-map__submit.is-waiting { opacity: 1; filter: none; --btn-bg: var(--bg-card-hi); --btn-fg: var(--text); --btn-edge: var(--bg-card); }
 
-/* Handy: Karte als Bottom-Sheet */
+/* Handy (Hochformat): Karte als Bottom-Sheet. Die Knöpfe „Karte“/„Raten“ bleiben unten (Daumen),
+   die Karte liegt darüber – so überdeckt nichts Googles Logo oder Quellenangaben, und das Street-View-Bild
+   endet über dem offenen Sheet (auch dessen Logo bleibt sichtbar). */
 @media (max-width: 720px) {
   .game__hud { grid-template-columns: auto 1fr; gap: var(--s-2); }
   .game__hud-center { display: none; }
@@ -129,20 +143,23 @@
   .game__hud .hud-stat__value { font-size: 1.05rem; }
   .game__hud .timer { min-height: 44px; padding: 6px 12px; }
   .game__hud .btn--icon { width: 44px; min-height: 44px; }
-  .game__tools { top: 76px; }
+  .game__tools { top: calc(76px + env(safe-area-inset-top)); }
 
+  .game { --sheet: min(62dvh, 480px); --bar-gap: calc(12px + env(safe-area-inset-bottom)); }
   .guess-map { left: 0; right: 0; bottom: 0; width: auto; display: block; pointer-events: none; }
   /* Schmales Fenster mit Maus: die Desktop-Hover-Größen dürfen das Bottom-Sheet nicht verändern */
   .guess-map:hover, .guess-map:focus-within, .guess-map[data-big="true"] { width: auto; }
   .guess-map:hover .guess-map__panel, .guess-map:focus-within .guess-map__panel, .guess-map[data-big="true"] .guess-map__panel { height: var(--sheet); border-color: rgba(255, 255, 255, 0.28); }
   .guess-map__panel {
-    --sheet: min(62dvh, 480px);
     position: absolute; left: 0; right: 0; bottom: 0; height: var(--sheet);
     border-radius: var(--r-xl) var(--r-xl) 0 0; border-width: 3px 0 0;
+    background: var(--bg-base);
     opacity: 1; pointer-events: auto;
     transform: translateY(105%); visibility: hidden;
     transition: transform var(--t-med) var(--ease-out), visibility 0s linear var(--t-med);
   }
+  /* Unten im Sheet ist Platz für die Knopfleiste – die Karte endet darüber */
+  .guess-map__map, .guess-map__cross { bottom: calc(52px + 2 * 12px + env(safe-area-inset-bottom)); }
   .guess-map[data-open="true"] .guess-map__panel { transform: none; visibility: visible; transition-delay: 0s; }
   .guess-map__size { display: none; }
   .guess-map__bar {
@@ -150,10 +167,47 @@
     display: flex; gap: var(--s-2); pointer-events: auto;
     transition: bottom var(--t-med) var(--ease-out);
   }
-  .guess-map[data-open="true"] .guess-map__bar { bottom: calc(min(62dvh, 480px) + 12px); }
+  .guess-map[data-open="true"] .guess-map__bar { left: max(12px, env(safe-area-inset-left)); bottom: var(--bar-gap); }
+  .guess-map[data-open="true"] .guess-map__bar .btn { flex: 1 1 0; padding-inline: 1em; }
   .guess-map__toggle { display: inline-flex; }
   .guess-map__submit { width: auto; }
   .guess-map__bar .btn { min-height: 52px; box-shadow: 0 4px 0 var(--btn-edge), 0 10px 24px -8px rgba(0, 0, 0, 0.7); }
+  .game--play:has(.guess-map[data-open="true"]) .game__pano { bottom: calc(var(--sheet) - 3px); }
+}
+
+/* Handy quer (niedriges Fenster): Karte als Seiten-Sheet rechts unter dem HUD, Knöpfe darunter */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game { --side: min(56vw, 540px); --hud-h: calc(64px + env(safe-area-inset-top)); --bar-gap: calc(10px + env(safe-area-inset-bottom)); }
+  .game__hud .hud-stat { min-width: 0; padding: 5px 12px; }
+  .game__hud .hud-stat__value { font-size: 1.05rem; }
+  .game__hud .timer { min-height: 44px; padding: 6px 12px; }
+  .game__hud .btn--icon { width: 44px; min-height: 44px; }
+  .game__tools { top: var(--hud-h); gap: var(--s-2); }
+  .game__tool { width: 44px; height: 44px; }
+
+  .guess-map, .guess-map:hover, .guess-map:focus-within, .guess-map[data-big="true"] {
+    left: auto; right: 0; top: 0; bottom: 0; width: var(--side); display: block; pointer-events: none;
+  }
+  .guess-map__panel, .guess-map:hover .guess-map__panel, .guess-map:focus-within .guess-map__panel, .guess-map[data-big="true"] .guess-map__panel {
+    position: absolute; top: var(--hud-h); right: 0; bottom: 0; left: 0; height: auto;
+    border-radius: var(--r-xl) 0 0 0; border-width: 3px 0 0 3px; border-color: rgba(255, 255, 255, 0.28);
+    background: var(--bg-base); opacity: 1; pointer-events: auto;
+    transform: translateX(105%); visibility: hidden;
+    transition: transform var(--t-med) var(--ease-out), visibility 0s linear var(--t-med);
+  }
+  .guess-map__map, .guess-map__cross { bottom: calc(44px + 2 * 10px + env(safe-area-inset-bottom)); right: env(safe-area-inset-right); }
+  .guess-map[data-open="true"] .guess-map__panel { transform: none; visibility: visible; transition-delay: 0s; }
+  .guess-map__size { display: none; }
+  .guess-map__bar {
+    position: absolute; left: auto; right: max(12px, env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom));
+    display: flex; gap: var(--s-2); pointer-events: auto;
+  }
+  .guess-map[data-open="true"] .guess-map__bar { left: 12px; bottom: var(--bar-gap); }
+  .guess-map[data-open="true"] .guess-map__bar .btn { flex: 1 1 0; padding-inline: 1em; }
+  .guess-map__toggle { display: inline-flex; }
+  .guess-map__submit { width: auto; }
+  .guess-map__bar .btn { min-height: 44px; box-shadow: 0 4px 0 var(--btn-edge), 0 10px 24px -8px rgba(0, 0, 0, 0.7); }
+  .game--play:has(.guess-map[data-open="true"]) .game__pano { right: calc(var(--side) - 3px); bottom: 0; }
 }
 
 /* ───────── Pins auf der Karte ───────── */
@@ -492,3 +546,48 @@
 }
 /* Schadenszahl im Duell-Kopf unter dem Balken aufsteigen lassen (oben ist kein Platz) */
 .duel-top .hp-damage { top: auto; bottom: -38px; }
+
+/* ───────── Handy quer (niedriges Fenster): Ergebnis links, Karte rechts; Spielerleiste/Duell-Kopf kompakt ───────── */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game--result { --result-w: min(46vw, 430px); }
+  .game--result .game__map { left: var(--result-w); bottom: 0; }
+  .game--result .game__hud > .game__hud-side:first-child, .game--result .game__hud-center { visibility: hidden; }
+  .result {
+    top: 0; bottom: 0; left: 0; right: auto; margin: 0;
+    width: var(--result-w); max-height: none; overflow-y: auto; overscroll-behavior: contain;
+    align-content: start; gap: var(--s-3);
+    padding: calc(var(--s-4) + env(safe-area-inset-top)) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)) max(var(--s-4), env(safe-area-inset-left));
+    border-radius: 0 var(--r-xl) var(--r-xl) 0; border-width: 0 2px 0 0;
+  }
+  .result__title { font-size: 1.3rem; }
+  .result__list { max-height: none; overflow: visible; }
+  .result__row { grid-template-columns: 22px 28px minmax(0, 1fr) auto auto; }
+  .result__dist { display: none; }
+  .result__pts { min-width: 0; font-size: 0.85rem; }
+  .result__total { min-width: 3.4em; font-size: 0.85rem; }
+
+  .players-strip { top: var(--hud-h, 64px); left: 72px; right: auto; margin: 0; max-width: calc(100% - var(--side, 50vw) - 96px); justify-content: flex-start; border-radius: var(--r-lg); padding: 5px 10px; }
+  .strip-player .avatar { --size: 26px; }
+  .players-strip__label { font-size: 0.76rem; }
+
+  /* Duell-Kopf oben mittig zwischen den HUD-Seiten (Runde/Punkte links, Zeit/Verlassen rechts) */
+  .duel-top:not(.duel-top--static) { top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; margin-inline: auto; width: min(560px, 100% - 400px); min-width: 290px; padding: 6px 10px 8px; gap: 4px; }
+  .game--result .duel-top:not(.duel-top--static) { left: calc(var(--result-w) + 12px); right: 64px; width: auto; min-width: 0; margin: 0; }
+  .duel-top .duel-hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--s-2); }
+  .duel-top .duel-hud > .mult-badge { grid-column: auto; grid-row: auto; justify-self: center; padding: 3px; gap: 0; }
+  .duel-top .mult-badge__label { display: none; }
+  .duel-top .mult-badge__value { font-size: 0.92rem; min-width: 2.7em; padding: 0.4em 0.55em; }
+  .duel-top .hp-bar__track { height: 18px; }
+  .duel-top .hp-bar__value { font-size: 0.72rem; }
+  .duel-side__avatar .avatar { --size: 24px; }
+  .duel-side__name { font-size: 0.85rem; }
+  .game--duel .game__tools { top: var(--hud-h); }
+  .duel-top .hp-damage { bottom: -30px; }
+  .game--duel .game__hud-center { visibility: hidden; }
+  .game--duel { --hud-h: calc(76px + env(safe-area-inset-top)); }
+
+  .final { margin-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
+}
+
+/* Safe-Areas (iPhone mit Notch/Home-Indikator) für Ergebnis-Karte auf dem Desktop-Layout und Endabrechnung */
+.game--final { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

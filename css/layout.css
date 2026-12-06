@@ -3,6 +3,9 @@
 /* Geoquest – App-Rahmen (Kopfzeile, Inhalt, Fußzeile), Raster, Hilfsklassen */
 
 .app {
+  /* Seitenränder; im Querformat auf iPhones mindestens so breit wie die Notch-Aussparung */
+  --gutter-l: max(16px, env(safe-area-inset-left));
+  --gutter-r: max(16px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -13,7 +16,7 @@
   position: fixed;
   top: 8px; left: 8px;
   z-index: calc(var(--z-toast) + 1);
-  padding: 10px 18px;
+  padding: 12px 20px;
   border-radius: var(--r-pill);
   background: var(--yellow-400);
   color: var(--text-on-light);
@@ -29,7 +32,9 @@
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  height: var(--header-h);
+  /* iPhone mit Notch (viewport-fit=cover): Kopfzeile unter die Statusleiste verlängern */
+  height: calc(var(--header-h) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   display: flex;
   align-items: center;
   background: linear-gradient(180deg, rgba(12, 12, 40, 0.92), rgba(12, 12, 40, 0.66));
@@ -38,7 +43,7 @@
   border-bottom: 1px solid var(--line);
 }
 .app-header__inner {
-  width: min(1180px, 100% - 32px);
+  width: min(1180px, 100% - var(--gutter-l) - var(--gutter-r));
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -50,6 +55,7 @@
 .logo {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   border-radius: var(--r-md);
   transition: transform var(--t-med) var(--ease-spring), filter var(--t-med);
 }
@@ -102,22 +108,22 @@
 /* Inhalt */
 .app-main { flex: 1; outline: none; }
 .container {
-  width: min(1180px, 100% - 32px);
+  width: min(1180px, 100% - var(--gutter-l) - var(--gutter-r));
   margin-inline: auto;
 }
-.container--narrow { width: min(720px, 100% - 32px); }
+.container--narrow { width: min(720px, 100% - var(--gutter-l) - var(--gutter-r)); }
 .page { padding-block: clamp(24px, 5vw, 56px) clamp(40px, 7vw, 88px); }
 
 /* Fußzeile (AGPL §13: Link „Quellcode“ gut sichtbar) */
 .app-footer {
   border-top: 1px solid var(--line);
   background: rgba(8, 8, 32, 0.55);
-  padding-block: var(--s-5);
+  padding-block: var(--s-5) calc(var(--s-5) + env(safe-area-inset-bottom));
   font-size: 0.875rem;
   color: var(--text-muted);
 }
 .app-footer__inner {
-  width: min(1180px, 100% - 32px);
+  width: min(1180px, 100% - var(--gutter-l) - var(--gutter-r));
   margin-inline: auto;
   display: flex;
   flex-wrap: wrap;

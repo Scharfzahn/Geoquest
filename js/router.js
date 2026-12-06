@@ -17,6 +17,8 @@
 //   export function mount(root, ctx) { … return () => aufräumen(); }   // ctx = { params, path }
 
 import { authReady, getAuth } from './auth.js';
+import { html, render } from './ui/dom.js';
+import { loaderHtml, messageCard } from './ui/status.js';
 
 const CODE = '([A-Za-z0-9]{6})';
 const loadLogin = () => import('./views/login.js');
@@ -86,7 +88,7 @@ async function resolve() {
 function showLoaderSoon(my) {
   // Lade-Anzeige nur, wenn es merklich dauert
   return setTimeout(() => {
-    if (my === token) root().innerHTML = '<div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-pin"/></svg></span><span class="pin-loader__shadow"></span></div><span>Lade …</span></div>';
+    if (my === token) render(root(), loaderHtml('Lade …'));
   }, 180);
 }
 
@@ -101,7 +103,7 @@ async function show(path, route, params, my) {
     clearTimeout(loaderTimer);
     if (my !== token) return;
     console.error('Ansicht konnte nicht geladen werden', err);
-    root().innerHTML = '<div class="container page"><div class="card"><h1 class="h2">Das hat nicht geklappt</h1><p class="muted" style="margin-top:8px">Die Seite konnte nicht geladen werden. Bitte lade sie neu.</p></div></div>';
+    render(root(), html`<div class="container page">${messageCard({ icon: 'alert', title: 'Das hat nicht geklappt', text: 'Die Seite konnte nicht geladen werden. Bitte prüfe deine Verbindung und lade die Seite neu.' })}</div>`);
     return;
   }
   clearTimeout(loaderTimer);

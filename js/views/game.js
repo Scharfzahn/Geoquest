@@ -9,6 +9,7 @@
 
 import { html, render, $, $$, fmtNum, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { loaderHtml, messageCard } from '../ui/status.js';
 import { avatar } from '../ui/avatar.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/dialog.js';
@@ -52,6 +53,10 @@ const DUEL_AUTO_FINAL_MS = 3500; // nach dem K.o.-Treffer: so lange bleibt das E
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Layouts wie in css/game.css: Hochformat-Handy = Bottom-Sheets, niedriges Querformat = Seiten-Sheets
+const SHEET_MQ = '(max-width: 720px)';
+const SIDE_MQ = '(orientation: landscape) and (max-height: 520px)';
+
 export function mount(root, { params }) {
   const game = new GameView(root, params.code);
   game.start();
@@ -83,6 +88,13 @@ class GameView {
 
   async start() {
     this.showLoader();
+    toast.clearInfo(); // Hinweise aus der Lobby würden HUD und Spielerleiste verdecken
+    // Wer mit der Tastatur spielt, landet in jeder neuen Runde direkt auf der Rate-Karte
+    const onKey = (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') this.keyboard = true; };
+    const onPointer = () => { this.keyboard = false; };
+    this.root.addEventListener('keydown', onKey);
+    this.root.addEventListener('pointerdown', onPointer);
+    this.offInput = () => { this.root.removeEventListener('keydown', onKey); this.root.removeEventListener('pointerdown', onPointer); };
     document.addEventListener('geoquest:maps-auth-failure', this.mapsAlert);
     if (mapsAuthFailed()) this.mapsAlert();
     try {
@@ -102,6 +114,7 @@ class GameView {
 
   destroy() {
     this.dead = true;
+    this.offInput?.();
     this.token++;
     document.removeEventListener('geoquest:maps-auth-failure', this.mapsAlert);
     clearInterval(this.poll);
@@ -116,6 +129,7 @@ class GameView {
     this.parts.forEach((fn) => { try { fn(); } catch (e) { console.warn(e); } });
     this.parts = [];
     this.pano = this.guessMap = this.resultMap = null;
+    this.setGuessOpen = null;
   }
 
   // ───────────────────────── Laden ─────────────────────────
@@ -198,26 +212,15 @@ class GameView {
   // ───────────────────────── Meldungen ─────────────────────────
 
   showLoader() {
-    render(this.root, html`<div class="game game--message"><div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin">${icon('pin')}</span><span class="pin-loader__shadow"></span></div><span>Lade Spiel …</span></div></div>`);
+    render(this.root, html`<div class="game game--message">${loaderHtml('Lade Spiel …')}</div>`);
   }
 
   showMessage({ icon: ic = 'info', title: t, text, retry = false, home = true, join = false }) {
     this.teardown();
     this.key = 'message';
     this.token++;
-    render(this.root, html`
-      <div class="game game--message">
-        <div class="card game__notice stack">
-          <span class="card__icon card__icon--yellow">${icon(ic, { cls: 'icon--lg' })}</span>
-          <h1 class="h2">${t}</h1>
-          <p class="muted">${text}</p>
-          <div class="cluster">
-            ${retry ? html`<button class="btn btn--secondary" type="button" data-act="retry">${icon('return')} Erneut versuchen</button>` : ''}
-            ${join ? html`<button class="btn btn--success" type="button" data-act="join">${icon('group')} Raum beitreten</button>` : ''}
-            ${home ? html`<a class="btn btn--ghost" href="#/">${icon('flag')} Zur Startseite</a>` : ''}
-          </div>
-        </div>
-      </div>`);
+    const actions = join ? html`<button class="btn btn--success" type="button" data-act="join">${icon('group')} Raum beitreten</button>` : '';
+    render(this.root, html`<div class="game game--message">${messageCard({ icon: ic, title: t, text, retry, home, actions })}</div>`);
     const onClick = async (e) => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
@@ -329,8 +332,10 @@ class GameView {
         <aside class="guess-map" id="guess" data-open="false" data-big="false" aria-label="Rate-Karte">
           <div class="guess-map__panel">
             <div class="guess-map__map" id="gmap"></div>
+            <div class="guess-map__cross" aria-hidden="true"></div>
             <button class="game__tool game__tool--sm guess-map__size" type="button" id="gm-size" aria-label="Karte vergrößern" title="Karte vergrößern">${icon('expand', { cls: 'icon--sm' })}</button>
-            <p class="guess-map__hint" id="gm-hint">Setze deinen Pin</p>
+            <p class="guess-map__hint" id="gm-hint" aria-hidden="true">Setze deinen Pin</p>
+            <p class="sr-only" id="gm-live" aria-live="polite"></p>
           </div>
           <div class="guess-map__bar">
             <button class="btn btn--secondary guess-map__toggle" type="button" id="gm-toggle" aria-expanded="false" aria-controls="gmap">${icon('map')} <span>Karte</span></button>
@@ -373,6 +378,7 @@ class GameView {
 
     this.bindGuessUi();
     this.updateRound();
+    if (this.keyboard && !this.submitted) $('#gmap', this.root)?.focus({ preventScroll: true });
   }
 
   /** Rate-Karte: Größe, Bottom-Sheet auf dem Handy, Pin → Knopf, Abschicken. */
@@ -394,12 +400,21 @@ class GameView {
       toggle.setAttribute('aria-expanded', String(open));
       toggle.querySelector('span').textContent = open ? 'Zuklappen' : 'Karte';
     };
+    this.setGuessOpen = setOpen;
     size.addEventListener('click', () => setBig(box.dataset.big !== 'true'));
     toggle.addEventListener('click', () => setOpen(box.dataset.open !== 'true'));
+    // Escape klappt das Sheet (Handy) bzw. die große Karte (Desktop) wieder zu
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (box.dataset.open === 'true' && getComputedStyle(toggle).display !== 'none') { setOpen(false); toggle.focus(); }
+      else if (box.dataset.big === 'true') setBig(false);
+    });
 
+    const live = $('#gm-live', this.root);
     this.parts.push(this.guessMap.onPin((pin) => {
       this.refreshSubmit();
       hint.hidden = !!pin || this.submitted;
+      if (pin && live) live.textContent = 'Pin gesetzt. Mit „Raten“ bestätigen oder den Pin verschieben.';
     }));
     submit.addEventListener('click', () => this.submitGuess());
   }
@@ -441,7 +456,7 @@ class GameView {
       await rpc('submit_guess', { p_round_id: round.id, p_lat: pin.lat, p_lng: pin.lng });
       this.submitted = true;
       this.guessMap.lock();
-      $('#guess', this.root).dataset.open = 'false';
+      this.setGuessOpen?.(false);
       this.updateStrip();
     } catch (err) {
       toast.error(err.message, { title: 'Tipp nicht möglich' });
@@ -492,7 +507,7 @@ class GameView {
       if (!round || round.finished_at) return;
       const ok = await confirmDialog({
         title: 'Runde jetzt beenden?',
-        message: 'Wer noch nicht geraten hat, bekommt für diese Runde 0 Punkte.',
+        message: 'Wer noch keinen Tipp abgegeben hat, bekommt für diese Runde 0 Punkte.',
         confirmLabel: 'Runde beenden', cancelLabel: 'Weiter warten', danger: true,
       });
       if (!ok) return;
@@ -551,8 +566,7 @@ class GameView {
       }
     }
     this.guessMap?.lock();
-    const box = $('#guess', this.root);
-    if (box) box.dataset.open = 'false';
+    this.setGuessOpen?.(false);
     this.refreshSubmit();
 
     for (let i = 0; i < 15 && !this.dead && this.key === `round:${round.id}`; i++) {
@@ -602,7 +616,7 @@ class GameView {
         <section class="result" id="result" aria-labelledby="result-title">
           <div class="result__head">
             <span class="eyebrow">${total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`}</span>
-            <h1 class="result__title" id="result-title">${headline}</h1>
+            <h1 class="result__title" id="result-title" tabindex="-1">${headline}</h1>
           </div>
           <div class="score-bar" id="score-bar" data-points="${roundScore}">
             <div class="score-bar__head"><span class="score-bar__points" aria-live="off">0</span><span class="score-bar__max">/ ${fmtNum(MAX_POINTS_PER_ROUND)} Punkte</span></div>
@@ -630,6 +644,8 @@ class GameView {
       </div>`);
     this.bindExit();
     this.updateResult();
+    // Der Knopf „Raten“ ist weg – Fokus auf die Überschrift, damit Screenreader das Ergebnis vorlesen
+    $('#result-title', this.root)?.focus({ preventScroll: true });
 
     // Nächsten Ort schon jetzt suchen, damit „Nächste Runde“ sofort losgeht
     if (!finished && this.canAdvance()) this.prefetchNext();
@@ -646,14 +662,16 @@ class GameView {
 
     // Handy: Die Karte endet über der Ergebnis-Karte (so bleibt das Google-Logo sichtbar);
     // Desktop: Die Ergebnis-Karte schwebt über der Karte, der Ausschnitt lässt Platz.
+    // Querformat: Die Ergebnis-Karte steht links, die Karte daneben.
     const panel = $('#result', this.root);
-    const sheet = matchMedia('(max-width: 720px)').matches;
+    const side = matchMedia(SIDE_MQ).matches;
+    const sheet = !side && matchMedia(SHEET_MQ).matches;
     if (sheet) $('.game--result', this.root).style.setProperty('--result-h', `${panel.offsetHeight}px`);
     const rm = createResultMap($('#rmap', this.root), maps, {
       target: { lat: round.lat, lng: round.lng },
       mine: hadGuess ? { lat: mine.lat, lng: mine.lng } : null,
       others: others.filter(({ g }) => g && g.lat != null).map(({ p, g }) => ({ lat: g.lat, lng: g.lng, name: p.name })),
-      padBottom: sheet ? 0 : panel.offsetHeight,
+      padBottom: sheet || side ? 0 : panel.offsetHeight,
       // Duell: Pins nicht unter den HP-Kopf legen
       padTop: duel ? Math.round(($('#duel', this.root)?.getBoundingClientRect().bottom ?? 72) + 24) : 96,
     });
@@ -862,12 +880,21 @@ class GameView {
     if (this.duel) {
       render(this.root, duelFinalMarkup(this.st, this.me));
       animateDuelFinal(this.root, this.st, this.me);
+      this.focusHeading();
       const btn = $('#btn-rematch', this.root);
       if (btn) btn.addEventListener('click', () => this.rematch(btn));
       return;
     }
     render(this.root, finalMarkup(this.st, this.me));
     animateFinal(this.root);
+    this.focusHeading();
+  }
+
+  focusHeading() {
+    const h = $('.final h1', this.root);
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true });
   }
 
   /** Revanche: neuer Duell-Raum mit denselben Einstellungen, Einladungslink in die Zwischenablage, ab in die Lobby. */

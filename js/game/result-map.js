@@ -29,7 +29,8 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
     minZoom: 1,
     disableDefaultUI: true,
     zoomControl: true,
-    zoomControlOptions: { position: maps.ControlPosition.RIGHT_TOP },
+    // Unten rechts: oben rechts liegt der Knopf „Spiel verlassen“ des HUD
+    zoomControlOptions: { position: maps.ControlPosition.RIGHT_BOTTOM },
     clickableIcons: false,
     gestureHandling: 'greedy',
     keyboardShortcuts: false,

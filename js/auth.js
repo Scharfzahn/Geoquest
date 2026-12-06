@@ -170,7 +170,9 @@ export function initAuth() {
 // ───────────────────────── Weg 1: Twitch ─────────────────────────
 
 /** Adresse der Seite ohne Hash und Parameter – dorthin kommt man nach der Anmeldung zurück. */
-const pageUrl = () => location.origin + location.pathname;
+// „…/Geoquest/index.html“ und „…/Geoquest/“ sind dieselbe Seite – immer die Ordner-Adresse nehmen, damit sie zu den
+// in Supabase (Redirect-URLs) und im Schulplaner (zurueck) eingetragenen Adressen passt.
+const pageUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 
 function rememberNext() {
   const h = location.hash;
