@@ -121,7 +121,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 - [x] Supabase: Schema, RLS, Spiellogik (getestet), Edge Function `schulplaner-login`
 - [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`)
 - [x] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
-- [ ] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop)
+- [x] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop), Endabrechnung, Solo komplett spielbar
 - [ ] Frontend 4: Lobby/Party in Echtzeit, Rangliste
 - [ ] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation)
 - [ ] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff
@@ -197,3 +197,47 @@ Beim Testen mit Playwright: Server auf `127.0.0.1:8080`, keine Konsolenfehler, M
   falscher/fehlender `state`, Funktion lehnt ab), Spiel erstellen (Party/Duell/Solo), Beitreten (Fehler/Erfolg), Profil, Abmelden;
   Desktop, 360/390 px ohne seitliches Scrollen, `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen das echte
   Supabase/Twitch/Schulplaner getestet (braucht Noahs Zugangsdaten, siehe „Was Noah noch selbst tun muss“).
+
+## Frontend – Stand nach Schritt 3 (Spielansicht, Ergebnis, Solo)
+
+Neue Dateien (alle ohne Build, Kopfzeile + AGPL-Hinweis vorhanden):
+
+- `js/maps.js` – `loadMaps()` lädt die Google-Maps-JS-API **dynamisch** (`loading=async`, `callback`, Sprache `de`; ohne Key
+  → `MapsError` mit `kind: 'no-key'`; Key abgelehnt → Dokument-Ereignis `geoquest:maps-auth-failure` über `window.gm_authFailure`).
+  `htmlMarker()` = eigene `OverlayView`-Marker aus HTML (CSS-Animation, **kein mapId nötig**), `distanceM`, `fmtDistance`.
+- `js/location.js` – `findLocation()` → `{lat, lng, pano}`: zufällige Koordinate aus gewichteten Land-Gebieten →
+  `StreetViewService.getPanorama({radius: 50 km, source: OUTDOOR, preference: NEAREST})`, je 3 Versuche parallel, max. 36.
+- `js/clock.js` – `syncClock()` (rpc `server_time`, Offset = Server − Mitte von Hin-/Rückweg), `serverNow()`, `msUntil(iso)`.
+- `js/game-state.js` – `fetchGame(code)` (→ `null`, wenn es den Raum nicht gibt/man nicht dabei ist; sonst `{game, players[+name,avatar], rounds, guesses}`),
+  `subscribeGame(gameId, onChange, onStatus)` (Realtime auf `games`/`game_players`/`rounds`/`guesses`, **bei jedem Ereignis neu laden**),
+  Helfer `currentRound`, `guessOf`, `pointsByRound`, `totalRounds`. Lesen läuft direkt über `sb.from(...)`, **Schreiben nur über `rpc()`**.
+- `js/game/panorama.js` – Street View einer Runde. **Beschränkungen nur im Client:** `moving=false` → `linksControl/clickToGo` aus + `pano_changed` setzt zurück;
+  `rotating=false` → `pov_changed` setzt zurück; `zooming=false` → kein Scrollrad/Doppelklick + `zoom_changed` setzt zurück; alle drei aus → unsichtbare Sperrschicht `.pano-lock`.
+  Immer aus: Adresse, Straßennamen, Aufnahmedatum, Google-Steuerelemente (eigenes HUD). Fällt auf die Koordinate zurück, wenn die `pano_id` nicht mehr abrufbar ist.
+- `js/game/guess-map.js` (Rate-Karte, Pin per Klick, verschiebbar, `lock()`), `js/game/result-map.js` (Pin-Drop, Linie zeichnet sich, echter Ort zuletzt;
+  `done`-Promise), `js/game/hud.js` (`hudMarkup`, `roundBar`, `fmtClock`), `js/game/final.js` (Endabrechnung, `ranking()`).
+- `js/views/game.js` – die ganze Ansicht (`chrome = 'game'`) als Klasse `GameView`. Ansichten (Schlüssel `this.key`): `round:<id>` (Tipp fehlt **und** „Warten auf Mitspieler“),
+  `result:<id>`, `final`; Lobby-Status → Weiterleitung auf `#/lobby/CODE`; unbekannter Raum → Meldung mit „Raum beitreten“ (`join_game`).
+  Ein beendetes Spiel zeigt direkt die Endabrechnung; während einer Sitzung kommt nach der letzten Runde erst das Ergebnis, dann „Endabrechnung“.
+- `js/views/lobby.js` – lädt den Raum; **Solo:** Zusammenfassung + „Starten“ (Ortssuche → `rpc('start_game', {p_game_id, p_lat, p_lng, p_pano})` → `#/spiel/CODE`);
+  Party/Duell sind weiter Platzhalter (Frontend 4/5). Fehlt der Maps-Key, ist „Starten“ gesperrt und ein Hinweis erklärt warum.
+- `css/game.css` (in `index.html` eingebunden), neue Icons im Sprite: `compass-dial` (Nadel dreht sich), `return`, `expand`, `shrink`.
+
+Verhalten / Entscheidungen:
+
+- **Timer:** nach `rounds.ends_at` und Serveruhr. Bei 0: Pin sperren, Toast „Zu spät“, `finish_round(p_round_id, p_force: false)` bis `true` (max. 15×, 0,8 s Abstand), dann neu laden.
+  **Nicht bestätigter Pin zählt nicht (0 Punkte)** – Schalter `AUTO_SUBMIT_PIN_ON_TIMEOUT` oben in `views/game.js`, falls der gesetzte Pin automatisch abgegeben werden soll
+  (der Server nimmt Tipps noch 3 s nach Ablauf an).
+- **Ergebnis:** Distanz und Punkte kommen vom Server (`guesses.distance_m/score`). Ablauf: Tipp fällt → Linie wächst → Flagge fällt (mit Welle) → Punkte-Balken (`animateScore`) → Gesamt zählt hoch.
+  Party: Liste aller Tipps der Runde (erst nach Auflösung lesbar). „Nächste Runde“ nur für den Host (Duell: jeder, erst 4 s nach Auflösung); der nächste Ort wird **schon beim Anzeigen des Ergebnisses vorab gesucht**.
+  Alle anderen sehen „Der Host startet gleich die nächste Runde …“ (Realtime/Polling holt die neue Runde).
+- **Layout:** Desktop: Rate-Karte unten rechts (300 px, wächst bei Hover auf ~580 px, Knopf „größer“ → 820 px), unten bleibt Platz für Googles Quellenangaben; Ergebnis-Karte schwebt unten Mitte.
+  Handy (≤ 720 px): Rate-Karte = Bottom-Sheet („Karte“/„Zuklappen“ + „Raten“ schweben darüber/unten rechts); Ergebnis-Karte als Sheet, die Karte endet **darüber**, damit das Google-Logo sichtbar bleibt.
+  Google-Logo/Quellenangaben werden nirgends überdeckt oder ausgeblendet (Standard-Anzeige der API).
+- **Realtime:** Kanal pro Spiel; steht er nicht (`onStatus(false)`), fragt die Ansicht alle 5 s selbst nach.
+- **Noch offen / Hinweis:** Duell (HP-Balken, Schadenszahl, Multiplikator-Anzeige, automatisches Weiter) ist **nicht** gebaut (Frontend 5); die Ansicht läuft für Duelle nur grundlegend (Rundenablauf, „Nächste Runde“ nach 4 s,
+  „Aufgeben“ beim Verlassen). Die Lobby für Party/Duell fehlt (Frontend 4). Mit Tastatur lässt sich nicht tippen (Google-Karte ohne Tastaturkürzel) – ggf. später ergänzen.
+- **Getestet** mit Playwright (Supabase-Mock mit nachgebauter Server-Logik + Google-Maps-Mock, die Testskripte liegen nicht im Repo): Solo-Komplettspiel (Lobby → 3 Runden → Endabrechnung, Punkte = Datenbank),
+  Zeitablauf ohne Tipp (0 Punkte) bei 3 s Serverversatz, alle Einschränkungskombinationen (Zurücksetzen von Blick/Position/Zoom), Kompass/Zurück zum Start, Party (Warten → Auflösung per Realtime → Liste → nächste Runde, Nicht-Host),
+  Fehler beim Tippen (Toast, Knopf frei), unbekannter Raum, beendetes Spiel, kein Key (Spiel + Lobby), abgelehnter Key; Desktop 1280×800, Mobil 360/375/390 px (kein seitliches Scrollen),
+  `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen die echte Google-Maps-API und das echte Supabase getestet (braucht Noahs Key, siehe „Was Noah noch selbst tun muss“, Punkt 4).

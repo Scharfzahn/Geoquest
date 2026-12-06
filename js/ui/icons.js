@@ -8,6 +8,7 @@ export const ICON_NAMES = [
   'pin', 'flag', 'compass', 'clock', 'trophy', 'heart', 'crown', 'check',
   'zoom-in', 'zoom-out', 'map', 'user', 'logout', 'copy', 'play', 'swords', 'group',
   'menu', 'close', 'external', 'info', 'alert', 'twitch',
+  'compass-dial', 'return', 'expand', 'shrink',
 ];
 
 /** Icon als HTML. `cls` z. B. 'icon--lg'; `label` macht es für Screenreader sichtbar. */

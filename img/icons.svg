@@ -127,4 +127,22 @@
   <symbol id="i-twitch" viewBox="0 0 24 24">
     <path fill="currentColor" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/>
   </symbol>
+  <!-- Kompass mit Nadel (dreht sich im Spiel mit der Blickrichtung) -->
+  <symbol id="i-compass-dial" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path fill="#ff6b72" stroke="#ff6b72" stroke-width="1" stroke-linejoin="round" d="M12 4.6l3 7.4H9z"/>
+    <path fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M12 19.4L9 12h6z"/>
+    <circle cx="12" cy="12" r="1.2" fill="#1d1d52"/>
+  </symbol>
+  <!-- Zurück zum Start -->
+  <symbol id="i-return" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4.2 12.5a8 8 0 1 0 2.4-6.4M4.4 4.4v4.8h4.8"/>
+  </symbol>
+  <!-- Größer / kleiner -->
+  <symbol id="i-expand" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>
+  </symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 10h-6V4M4 14h6v6M14 10l7-7M3 21l7-7"/>
+  </symbol>
 </svg>
