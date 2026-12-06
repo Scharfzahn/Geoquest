@@ -6,19 +6,30 @@
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Geoquest">
   <defs>
-    <linearGradient id="gm-g" x1="12" y1="4" x2="52" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#9a78ff"/><stop offset="1" stop-color="#3c2796"/>
+    <linearGradient id="gm-t" x1="8" y1="2" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4b36b8"/><stop offset="1" stop-color="#150d3d"/>
     </linearGradient>
+    <radialGradient id="gm-g" cx="0.42" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#7457ee"/><stop offset=".55" stop-color="#4429b4"/><stop offset="1" stop-color="#1f1264"/>
+    </radialGradient>
     <linearGradient id="gm-p" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#f5b800"/>
+      <stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f4aa22"/>
     </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="url(#gm-g)"/>
-  <g fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.6">
-    <ellipse cx="32" cy="32" rx="12" ry="30"/>
-    <path d="M2.5 32h59M6 19h52M6 45h52"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="url(#gm-t)" stroke="#6a52d8" stroke-opacity=".55" stroke-width="1"/>
+  <circle cx="32" cy="32" r="26" fill="#fff" fill-opacity=".05"/>
+  <circle cx="32" cy="32" r="23.6" fill="url(#gm-g)" stroke="#fff" stroke-opacity=".38" stroke-width="1.1"/>
+  <g fill="#c4b2ff" fill-opacity=".62">
+    <path d="M37 11.5c2.2-.8 4.6.3 4.4 2.4-.2 2-2.4 3-4.2 2.4-1.6-.6-2.2-4.2-.2-4.8zM39 17.5c3-.4 6.8 1.2 7.2 3.8.3 2.2-.9 4-2.4 5.6l2.6 3.8-5.6 6.2c-.8 3.2-1.4 7-3.2 9.4-1.4-.2-2.4-1-2.4-2.4.4-4.4 3-8 3.2-12.6.1-3.2-2.2-6.2-.6-9.4.4-.8 1.2-.9 1.2-.9z"/>
+    <path d="M47 24.2c2 .2 4 .8 4.6 1.6-1.2 1.4-3.6 2.4-5.2 1.8-1.2-.6-.8-3.2.6-3.4z" fill-opacity=".5"/>
+    <path d="M13.6 28.5c1.6-.8 3.4.2 3.4 2.4 0 3-1.2 6.6-2.6 8.6-1.4-1-2-5.4-2-7.6 0-1.6.4-2.8 1.2-3.4z"/>
   </g>
-  <ellipse cx="32" cy="52.5" rx="10" ry="3.2" fill="#1a1050" fill-opacity=".45"/>
-  <path transform="translate(8 5) scale(2)" fill="url(#gm-p)" fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 4.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z"/>
-  <path d="M17 17a20 20 0 0 1 12-9" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.3" stroke-linecap="round">
+    <path d="M13 21.6a24 24 0 0 1 6.4-5.4"/><path d="M14.5 44.6a24 24 0 0 0 15.5 3.6"/>
+  </g>
+  <ellipse cx="32" cy="46.4" rx="8" ry="2.1" fill="#120a35" fill-opacity=".5"/>
+  <g transform="translate(12.8 8) scale(1.6)">
+    <path fill="url(#gm-p)" stroke="#120a35" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 4.4a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2z"/>
+    <circle cx="12" cy="9" r="2.7" fill="#1b1152"/>
+  </g>
 </svg>
