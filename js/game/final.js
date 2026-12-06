@@ -55,42 +55,54 @@ function niceMax(v) {
   return Math.ceil(v / step) * step;
 }
 
-/** Gesamtpunkte nach jeder Runde (Start bei 0), eine Linie je Spieler. Zeigt die besten 6 und dich. */
-function progressChart(st, list, meId) {
-  const rounds = finishedRounds(st).length;
+/**
+ * Liniendiagramm (SVG) über die Runden: `series` = [{ p, pts: [Start, nach R1, nach R2 …] }], eine Linie je Eintrag.
+ * Wird auch für den HP-Verlauf im Duell benutzt (js/game/duel.js).
+ */
+export function lineChart(series, { meId, max, label, desc, colors = LINE_COLORS }) {
+  const rounds = Math.max(0, ...series.map((s) => s.pts.length - 1));
   if (rounds < 1) return '';
   // Auf dem Handy schmaler zeichnen, damit die Beschriftung lesbar bleibt
   const compact = window.matchMedia('(max-width: 560px)').matches;
   const W = compact ? 360 : 640, H = compact ? 260 : 280;
-  const shown = list.filter((p, i) => i < 6 || p.user_id === meId);
-  const series = shown.map((p) => {
-    let sum = 0;
-    return { p, pts: [0, ...scoresOf(st, p.user_id).map((s) => (sum += s))] };
-  });
-  const max = niceMax(Math.max(...series.map((s) => s.pts[s.pts.length - 1])));
-  const x = (i) => PAD.l + (rounds === 0 ? 0 : (i / rounds) * (W - PAD.l - PAD.r));
+  const x = (i) => PAD.l + (i / rounds) * (W - PAD.l - PAD.r);
   const y = (v) => PAD.t + (1 - v / max) * (H - PAD.t - PAD.b);
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const every = rounds > (compact ? 6 : 12) ? 2 : 1;
 
   return html`
-    <figure class="chart" aria-label="Punkteverlauf über alle Runden">
-      <svg class="chart__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Liniendiagramm: Gesamtpunkte der Spieler nach jeder Runde">
+    <figure class="chart" aria-label="${label}">
+      <svg class="chart__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${desc}">
         ${ticks.map((t) => html`
           <line class="chart__grid" x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(t)}" y2="${y(t)}"/>
           <text class="chart__tick" x="${PAD.l - 8}" y="${y(t) + 4}" text-anchor="end">${fmtNum(t)}</text>`)}
         ${Array.from({ length: rounds + 1 }, (_, i) => (i === 0 || i % every === 0 || i === rounds)
           ? html`<text class="chart__tick" x="${x(i)}" y="${H - 10}" text-anchor="middle">${i === 0 ? 'Start' : `R${i}`}</text>` : '')}
         ${series.map(({ p, pts }, k) => html`
-          <g class="chart__series ${p.user_id === meId ? 'is-me' : ''}" style="--c:${LINE_COLORS[k % LINE_COLORS.length]};--i:${k}">
+          <g class="chart__series ${p.user_id === meId ? 'is-me' : ''}" style="--c:${colors[k % colors.length]};--i:${k}">
             <path class="chart__line" pathLength="1" d="${pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}"/>
             ${pts.map((v, i) => html`<circle class="chart__dot" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${p.user_id === meId ? 4.5 : 3.5}"/>`)}
           </g>`)}
       </svg>
       <figcaption class="chart__legend">
-        ${series.map(({ p }, k) => html`<span class="chart__key ${p.user_id === meId ? 'is-me' : ''}" style="--c:${LINE_COLORS[k % LINE_COLORS.length]}"><i></i>${p.name}${p.user_id === meId ? ' (du)' : ''}</span>`)}
+        ${series.map(({ p }, k) => html`<span class="chart__key ${p.user_id === meId ? 'is-me' : ''}" style="--c:${colors[k % colors.length]}"><i></i>${p.name}${p.user_id === meId ? ' (du)' : ''}</span>`)}
       </figcaption>
     </figure>`;
+}
+
+/** Gesamtpunkte nach jeder Runde (Start bei 0), eine Linie je Spieler. Zeigt die besten 6 und dich. */
+function progressChart(st, list, meId) {
+  const shown = list.filter((p, i) => i < 6 || p.user_id === meId);
+  const series = shown.map((p) => {
+    let sum = 0;
+    return { p, pts: [0, ...scoresOf(st, p.user_id).map((s) => (sum += s))] };
+  });
+  const max = niceMax(Math.max(...series.map((s) => s.pts[s.pts.length - 1])));
+  return lineChart(series, {
+    meId, max,
+    label: 'Punkteverlauf über alle Runden',
+    desc: 'Liniendiagramm: Gesamtpunkte der Spieler nach jeder Runde',
+  });
 }
 
 // ───────────────────────── Tabelle je Runde ─────────────────────────

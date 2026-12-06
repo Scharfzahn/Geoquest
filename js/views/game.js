@@ -27,6 +27,9 @@ import { createResultMap } from '../game/result-map.js';
 import { hudMarkup, fmtClock } from '../game/hud.js';
 import { finalMarkup, animateFinal } from '../game/final.js';
 import { stripMarkup, updateStrip } from '../game/players-strip.js';
+import { duelHudMarkup, updateDuelHud, popMultiplier, duelResultMarkup, playHit, hpBefore, duelSides, duelFinalMarkup, animateDuelFinal, surrenderedId } from '../game/duel.js';
+import { copyText } from '../ui/clipboard.js';
+import { inviteLink } from './lobby.js';
 
 export const title = 'Spiel';
 export const chrome = 'game';
@@ -38,7 +41,14 @@ export const chrome = 'game';
  */
 const AUTO_SUBMIT_PIN_ON_TIMEOUT = false;
 
-const DUEL_NEXT_DELAY_MS = 4000; // advance_round im Duell: frühestens 4 s nach der Auflösung
+const DUEL_NEXT_DELAY_MS = 4000; // advance_round im Duell: frühestens 4 s nach der Auflösung (prüft der Server)
+/**
+ * Im Duell geht es ohne Knopf weiter: Beide zählen bis „Auflösung + DUEL_AUTO_NEXT_MS“ (Serveruhr) herunter
+ * („Nächste Runde in 3 …“) und rufen dann advance_round auf (idempotent, wer zuerst kommt, startet die Runde).
+ * Etwas länger als die 4 s des Servers, damit Karte, Punkte und Treffer-Animation in Ruhe zu sehen sind.
+ */
+const DUEL_AUTO_NEXT_MS = Math.max(DUEL_NEXT_DELAY_MS, 8000);
+const DUEL_AUTO_FINAL_MS = 3500; // nach dem K.o.-Treffer: so lange bleibt das Ergebnis stehen, dann Endbildschirm
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,6 +77,7 @@ class GameView {
   }
 
   get me() { return getAuth().profile?.id ?? null; }
+  get duel() { return this.st?.game.mode === 'duel'; }
 
   // ───────────────────────── Start / Ende ─────────────────────────
 
@@ -138,8 +149,10 @@ class GameView {
     const round = currentRound(this.st);
     if (!round) return this.showMessage({ icon: 'alert', title: 'Runde nicht gefunden', text: 'Das Spiel hat noch keine Runde.', retry: true });
 
+    this.noticeDuelEnd();
     let key;
-    if (game.status === 'finished' && this.showFinal) key = 'final';
+    // Ein Spiel, das mitten in der Runde endet (Duell: jemand gibt auf), geht direkt zum Endbildschirm
+    if (game.status === 'finished' && (this.showFinal || !round.finished_at)) key = 'final';
     else if (round.finished_at) key = `result:${round.id}`;
     else key = `round:${round.id}`;
 
@@ -160,6 +173,19 @@ class GameView {
       else toast.info(`${players.find((p) => p.user_id === game.host_id)?.name ?? 'Jemand'} ist jetzt der Host.`, { title: 'Host-Wechsel' });
     }
     this.hostId = game.host_id;
+  }
+
+  /** Duell: Hat der Gegner aufgegeben (oder man selbst in einem anderen Tab), kurz Bescheid geben. */
+  noticeDuelEnd() {
+    const { game } = this.st;
+    const before = this.lastStatus;
+    this.lastStatus = game.status;
+    if (!this.duel || before !== 'playing' || game.status !== 'finished') return;
+    const quit = surrenderedId(this.st);
+    if (quit && quit !== this.me) {
+      const { opp } = duelSides(this.st, this.me);
+      toast.success(`${opp?.name ?? 'Dein Gegner'} hat aufgegeben – du gewinnst das Duell!`, { title: 'Sieg' });
+    }
   }
 
   get hostName() { return this.st.players.find((p) => p.user_id === this.st.game.host_id)?.name ?? 'Der Host'; }
@@ -254,6 +280,13 @@ class GameView {
         try { await rpc('leave_game', { p_game_id: this.st.game.id }); }
         catch (err) { toast.error(err.message); return; }
       }
+      if (duel) {
+        // Aufgegeben: Endbildschirm (Niederlage) mit Revanche und „Zur Startseite“
+        this.showFinal = true;
+        this.lastStatus = 'finished';
+        await this.reload();
+        return;
+      }
       navigate('/');
     };
     btn.addEventListener('click', onClick);
@@ -282,11 +315,11 @@ class GameView {
     if (!hasGoogleKey()) return this.showMapsProblem({ kind: 'no-key' });
 
     render(this.root, html`
-      <div class="game game--play" data-state="loading">
+      <div class="game game--play ${this.duel ? 'game--duel' : ''}" data-state="loading">
         <div class="game__pano" id="pano" role="region" aria-label="Street-View-Bild"></div>
         <div class="game__loading" id="pano-loading" role="status"><div class="spinner spinner--lg"></div><span>Ort wird geladen …</span></div>
         ${hudMarkup({ roundNo: round.round_no, total, score: this.myTotal(), current: round.round_no, doneUpTo: round.round_no - 1, pts: pointsByRound(this.st, this.me), timer: timed })}
-        ${stripMarkup(this.st, round, this.me)}
+        ${this.duel ? duelHudMarkup(this.st, round, this.me) : stripMarkup(this.st, round, this.me)}
         <div class="game__tools">
           <button class="game__tool" type="button" id="btn-compass" aria-label="Nach Norden ausrichten" title="Nach Norden ausrichten">
             <span class="game__needle" id="needle">${icon('compass-dial')}</span>
@@ -308,6 +341,7 @@ class GameView {
     this.bindExit();
     this.bindForce();
     this.banner(total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`);
+    if (this.duel) popMultiplier(this.root);
     this.startTimer();
     this.updateStrip();
 
@@ -383,7 +417,9 @@ class GameView {
       submit.disabled = true;
       submit.classList.remove('is-loading');
       submit.classList.add('is-waiting');
-      text.textContent = players > 1 ? `Warten … ${done} von ${players} haben getippt` : 'Tipp abgegeben …';
+      text.textContent = this.duel
+        ? `Warten auf ${duelSides(this.st, this.me).opp?.name ?? 'Gegner'} …`
+        : players > 1 ? `Warten … ${done} von ${players} haben getippt` : 'Tipp abgegeben …';
       return;
     }
     submit.classList.remove('is-waiting');
@@ -442,6 +478,7 @@ class GameView {
     const round = currentRound(this.st);
     if (!round || round.finished_at) return;
     const iGuessed = !!this.submitted || this.timedOut || !!guessOf(this.st, round.id, this.me);
+    if (this.duel) { updateDuelHud(this.root, this.st, round, this.me, { iGuessed: !!this.submitted || !!guessOf(this.st, round.id, this.me) }); return; }
     const res = updateStrip(this.root, this.st, round, this.me, { iGuessed });
     const force = $('#btn-force', this.root);
     if (force && res) force.hidden = !(this.st.game.host_id === this.me && iGuessed && res.done < res.total);
@@ -493,6 +530,7 @@ class GameView {
       $('#timer-text', this.root).textContent = fmtClock(ms);
       el.classList.toggle('is-urgent', ms <= 10000 && ms > 0);
     }
+    if (this.duel) this.updateStrip(); // Countdown nach dem ersten Tipp
     if (ms != null && ms <= 0 && this.timeUpFor !== round.id) {
       this.timeUpFor = round.id;
       this.timeUp(round);
@@ -543,18 +581,24 @@ class GameView {
     const others = this.st.players
       .filter((p) => p.user_id !== this.me)
       .map((p) => ({ p, g: guessOf(this.st, round.id, p.user_id) }));
-    const rows = this.standings(round);
+    const duel = this.duel;
+    const rows = duel ? [] : this.standings(round);
+    const duelPart = duel ? duelResultMarkup(this.st, round, this.me) : null;
+    this.hitDone = false;
+    this.nextSpan = 0;
+    this.autoTried = false;
 
-    const headline = !hadGuess
+    const headline = duelPart?.title ? duelPart.title : !hadGuess
       ? html`<span class="muted">Kein Tipp abgegeben</span>`
       : mine.score >= MAX_POINTS_PER_ROUND
         ? html`<span class="accent">Volltreffer!</span>`
         : html`Du lagst <strong class="accent">${fmtDistance(mine.distance_m)}</strong> daneben`;
 
     render(this.root, html`
-      <div class="game game--result" data-state="loading">
+      <div class="game game--result ${duel ? 'game--duel' : ''}" data-state="loading">
         <div class="game__map" id="rmap"></div>
         ${hudMarkup({ roundNo: round.round_no, total, score: myTotal - roundScore, current: round.round_no, doneUpTo: round.round_no, pts: pointsByRound(this.st, this.me) })}
+        ${duel ? duelHudMarkup(this.st, round, this.me, { countdown: false, hp: Object.fromEntries(this.st.players.map((p) => [p.user_id, hpBefore(this.st, p.user_id, round.round_no)])) }) : ''}
         <section class="result" id="result" aria-labelledby="result-title">
           <div class="result__head">
             <span class="eyebrow">${total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`}</span>
@@ -563,8 +607,9 @@ class GameView {
           <div class="score-bar" id="score-bar" data-points="${roundScore}">
             <div class="score-bar__head"><span class="score-bar__points" aria-live="off">0</span><span class="score-bar__max">/ ${fmtNum(MAX_POINTS_PER_ROUND)} Punkte</span></div>
             <div class="score-bar__track"><div class="score-bar__fill"></div></div>
-            <div class="score-bar__meta"><span>${hadGuess ? 'Diese Runde' : 'Keine Punkte'}</span><span>Gesamt <strong class="num" id="result-total">${fmtNum(myTotal - roundScore)}</strong></span></div>
+            <div class="score-bar__meta"><span>${!hadGuess ? 'Keine Punkte' : duel ? `Du lagst ${fmtDistance(mine.distance_m)} daneben` : 'Diese Runde'}</span><span>Gesamt <strong class="num" id="result-total">${fmtNum(myTotal - roundScore)}</strong></span></div>
           </div>
+          ${duelPart ? duelPart.body : ''}
           ${rows.length ? html`
             <div class="stack stack--sm" style="--gap:6px">
               <div class="result__list-head"><span>Rangliste nach Runde ${round.round_no}</span><span>Gesamt</span></div>
@@ -589,12 +634,12 @@ class GameView {
     // Nächsten Ort schon jetzt suchen, damit „Nächste Runde“ sofort losgeht
     if (!finished && this.canAdvance()) this.prefetchNext();
 
-    if (!hasGoogleKey()) { this.scoreAnimation(roundScore, myTotal); return; }
+    if (!hasGoogleKey()) { this.revealScores(token, roundScore, myTotal); return; }
     let maps;
     try {
       maps = await loadMaps();
     } catch (err) {
-      if (token === this.token) { toast.error(err.message, { title: 'Karte nicht verfügbar' }); this.scoreAnimation(roundScore, myTotal); }
+      if (token === this.token) { toast.error(err.message, { title: 'Karte nicht verfügbar' }); this.revealScores(token, roundScore, myTotal); }
       return;
     }
     if (token !== this.token || this.dead) return;
@@ -609,13 +654,26 @@ class GameView {
       mine: hadGuess ? { lat: mine.lat, lng: mine.lng } : null,
       others: others.filter(({ g }) => g && g.lat != null).map(({ p, g }) => ({ lat: g.lat, lng: g.lng, name: p.name })),
       padBottom: sheet ? 0 : panel.offsetHeight,
+      // Duell: Pins nicht unter den HP-Kopf legen
+      padTop: duel ? Math.round(($('#duel', this.root)?.getBoundingClientRect().bottom ?? 72) + 24) : 96,
     });
     this.resultMap = rm;
     this.parts.push(() => rm.destroy());
     $('.game--result', this.root).dataset.state = 'ready';
     await rm.done;
     if (token !== this.token || this.dead) return;
-    this.scoreAnimation(roundScore, myTotal);
+    this.revealScores(token, roundScore, myTotal);
+  }
+
+  /** Punkte hochzählen; im Duell danach der Treffer (HP-Balken, Schadenszahl, Wackeln). */
+  async revealScores(token, roundScore, myTotal) {
+    await this.scoreAnimation(roundScore, myTotal);
+    if (!this.duel || token !== this.token || this.dead) return;
+    await playHit(this.root, this.st, currentRound(this.st), this.me);
+    if (token !== this.token || this.dead) return;
+    this.hitDone = true;
+    this.hitAt = Date.now();
+    this.updateResult();
   }
 
   /** Rangliste nach dieser Runde (Party/Duell): Platz, Plätze gewonnen/verloren gegenüber vorher, Punkte vorher/nachher. */
@@ -662,6 +720,7 @@ class GameView {
   updateResult() {
     const box = $('#result-actions', this.root);
     if (!box) return;
+    if (this.duel) return this.updateDuelResult(box);
     const { game } = this.st;
     const round = currentRound(this.st);
     const finished = game.status === 'finished';
@@ -692,10 +751,89 @@ class GameView {
     }
   }
 
-  async nextRound(btn) {
-    if (this.advancing) return;
+  /**
+   * Duell: kein Knopf. Nach der Treffer-Animation läuft „Nächste Runde in 3 …“ (Serveruhr, bei beiden gleich);
+   * bei 0 rufen beide advance_round auf. Ist das Duell vorbei, geht es nach dem K.o. von selbst zum Endbildschirm.
+   */
+  updateDuelResult(box) {
+    const { game } = this.st;
+    const round = currentRound(this.st);
+    const finished = game.status === 'finished';
+    const target = Date.parse(round.finished_at) + DUEL_AUTO_NEXT_MS;
+    // Seite erst nach Ablauf geöffnet oder Animation hängt: trotzdem weiter
+    const ready = this.hitDone || serverNow() > target + 3000;
+    const state = finished ? (ready ? 'end' : 'end-wait') : ready ? 'next' : 'wait';
+    if (box.dataset.state !== state) {
+      box.dataset.state = state;
+      if (finished) {
+        render(box, html`
+          <div class="duel-next">
+            <p class="duel-next__text" role="status">${ready ? html`Gleich kommt die Abrechnung …` : html`<span class="spinner spinner--sm"></span> Das Duell ist entschieden …`}</p>
+            <button class="btn btn--lg" type="button" data-act="final">${icon('trophy')} Zum Endbildschirm</button>
+          </div>`);
+        box.querySelector('[data-act="final"]').addEventListener('click', () => { this.showFinal = true; this.render(); });
+        if (ready) {
+          clearTimeout(this.waitTimer);
+          this.waitTimer = setTimeout(() => { if (!this.dead && this.key.startsWith('result')) { this.showFinal = true; this.render(); } }, DUEL_AUTO_FINAL_MS);
+        }
+      } else if (state === 'next') {
+        render(box, html`
+          <div class="duel-next">
+            <p class="duel-next__text" role="status" aria-live="off">Nächste Runde in <strong class="duel-next__sec num" id="next-sec">…</strong></p>
+            <div class="progress progress--countdown" aria-hidden="true"><div class="progress__fill" id="next-fill"></div></div>
+          </div>`);
+        this.prefetchNext();
+        clearInterval(this.tick);
+        this.tick = setInterval(() => this.tickDuelNext(target), 200);
+        this.tickDuelNext(target);
+      } else {
+        render(box, html`<p class="result__waiting"><span class="spinner spinner--sm"></span> Gleich geht es weiter …</p>`);
+        this.prefetchNext();
+      }
+    }
+  }
+
+  tickDuelNext(target) {
+    if (!this.key.startsWith('result') || this.dead) return;
+    const left = target - serverNow();
+    const sec = $('#next-sec', this.root);
+    const fill = $('#next-fill', this.root);
+    const shown = Math.max(1, Math.ceil(left / 1000));
+    if (sec && sec.textContent !== `${shown} …`) sec.textContent = `${shown} …`;
+    if (fill) {
+      // Leiste über die letzte Strecke ab dem Ende der Animation (höchstens die volle Wartezeit)
+      if (!this.nextSpan) this.nextSpan = Math.max(1500, Math.min(DUEL_AUTO_NEXT_MS, left));
+      fill.style.animation = 'none';
+      fill.style.transform = `scaleX(${Math.max(0, Math.min(1, left / this.nextSpan)).toFixed(4)})`;
+    }
+    if (left <= 0 && !this.advancing && !this.autoTried) {
+      this.autoTried = true;
+      this.autoAdvance();
+    }
+  }
+
+  /** advance_round mit ein paar Wiederholungen (Server: „Einen Moment noch …“, Ortssuche kann scheitern). */
+  async autoAdvance() {
+    const key = this.key;
+    for (let i = 0; i < 5 && !this.dead && this.key === key; i++) {
+      const ok = await this.nextRound(null, { quiet: i < 4 });
+      if (ok || this.key !== key) return;
+      await sleep(1500);
+    }
+    // Klappt es gar nicht (z. B. kein Ort gefunden), bleibt ein Knopf zum Weitermachen
+    const box = $('#result-actions', this.root);
+    if (!box || this.dead || this.key !== key) return;
+    clearInterval(this.tick);
+    box.dataset.state = 'manual';
+    render(box, html`<button class="btn btn--success btn--lg" type="button" data-act="next">${icon('play')} <span>Nächste Runde</span></button>`);
+    const btn = box.querySelector('[data-act="next"]');
+    btn.addEventListener('click', () => this.nextRound(btn));
+  }
+
+  async nextRound(btn, { quiet = false } = {}) {
+    if (this.advancing) return false;
     this.advancing = true;
-    btn.classList.add('is-loading');
+    btn?.classList.add('is-loading');
     const round = currentRound(this.st);
     try {
       let loc = this.nextLoc ? await this.nextLoc : null;
@@ -705,20 +843,50 @@ class GameView {
         p_lat: loc.lat, p_lng: loc.lng, p_pano: loc.pano,
       });
       this.nextLoc = null;
-      await this.reload();
-    } catch (err) {
-      toast.error(err.message, { title: 'Nächste Runde nicht möglich' });
-      btn.classList.remove('is-loading');
-      this.nextLoc = null;
-    } finally {
       this.advancing = false;
+      await this.reload();
+      return true;
+    } catch (err) {
+      if (!quiet) toast.error(err.message, { title: 'Nächste Runde nicht möglich' });
+      else console.warn('advance_round', err);
+      btn?.classList.remove('is-loading');
+      this.nextLoc = null;
+      this.advancing = false;
+      return false;
     }
   }
 
   // ───────────────────────── Endabrechnung ─────────────────────────
 
   buildFinal() {
+    if (this.duel) {
+      render(this.root, duelFinalMarkup(this.st, this.me));
+      animateDuelFinal(this.root, this.st, this.me);
+      const btn = $('#btn-rematch', this.root);
+      if (btn) btn.addEventListener('click', () => this.rematch(btn));
+      return;
+    }
     render(this.root, finalMarkup(this.st, this.me));
     animateFinal(this.root);
+  }
+
+  /** Revanche: neuer Duell-Raum mit denselben Einstellungen, Einladungslink in die Zwischenablage, ab in die Lobby. */
+  async rematch(btn) {
+    if (btn.classList.contains('is-loading')) return;
+    btn.classList.add('is-loading');
+    const s = this.st.game.settings ?? {};
+    const settings = { time_limit_s: s.time_limit_s ?? 180, moving: s.moving !== false, zooming: s.zooming !== false, rotating: s.rotating !== false };
+    try {
+      const game = await rpc('create_game', { p_mode: 'duel', p_settings: settings });
+      const { opp } = duelSides(this.st, this.me);
+      const copied = await copyText(inviteLink(game.code));
+      toast.success(copied
+        ? `Einladungslink kopiert – schick ihn ${opp?.name ?? 'deinem Gegner'}.`
+        : `Raum ${game.code} ist bereit – lade ${opp?.name ?? 'deinen Gegner'} mit dem Link aus der Lobby ein.`, { title: 'Revanche' });
+      navigate(`/lobby/${game.code}`);
+    } catch (err) {
+      btn.classList.remove('is-loading');
+      toast.error(err.message, { title: 'Revanche nicht möglich' });
+    }
   }
 }
