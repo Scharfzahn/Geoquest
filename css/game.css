@@ -599,9 +599,15 @@
 
 /* Team-Duell: Teamname in Teamfarbe, Mitglieder als kleine Avatare mit eigenem Haken */
 .duel-side--team .duel-side__who { flex-wrap: wrap; row-gap: 4px; }
-.duel-team__name { color: var(--team); text-transform: uppercase; letter-spacing: 0.03em; flex: 1 1 auto; }
+.duel-team__name { color: var(--team); text-transform: uppercase; letter-spacing: 0.03em; flex: 0 1 auto; }
 .duel-side--right .duel-team__name { text-align: right; }
-.duel-team__members { display: flex; gap: 4px; flex: none; }
+/* Zeile 1: Teamname + Multiplikator-Schild, Zeile 2: Mitglieder (gleich auf beiden Seiten, egal wie lang der Name ist) */
+.duel-team__members { display: flex; gap: 4px; flex: 0 0 100%; }
+/* „(dein Team)“ im HP-Kopf nur für Screenreader (würde das Schild in eine eigene Zeile schieben); Ergebnis/Endbildschirm zeigen es weiter */
+.duel-top:not(.duel-top--static) .duel-team__name .duel-side__you {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 .duel-side--right .duel-team__members { flex-direction: row-reverse; }
 .duel-side--team .duel-side__avatar .avatar { --size: 24px; box-shadow: 0 0 0 2px var(--team); }
 .duel-member.is-done .duel-side__check { transform: scale(1); }
@@ -680,7 +686,7 @@
 
 /* Duell: eigener Schadens-Multiplikator je Seite (Schild neben dem Namen) */
 .mult-chip {
-  display: inline-grid; place-items: center; margin-left: 6px; padding: 1px 8px;
+  display: inline-grid; place-items: center; flex: none; padding: 1px 8px; white-space: nowrap;
   border-radius: var(--r-pill); font-size: 0.78rem; font-weight: 900; font-style: italic; line-height: 1.5;
   background: linear-gradient(180deg, #86b4ff, #4467e0); color: #fff;
   border: 2px solid rgba(255, 255, 255, 0.25);
@@ -689,5 +695,17 @@
 .mult-chip[data-level="3"] { background: linear-gradient(180deg, #ffb866, #ee7410); color: #2a1200; }
 .mult-chip[data-level="4"] { background: linear-gradient(180deg, #ff8a8f, #d8262d); border-color: var(--red-400); }
 .mult-chip.is-pop { animation: pop 0.55s var(--ease-spring); }
-.duel-side--right .mult-chip { margin-left: 0; margin-right: 6px; order: -1; }
+/* Abstand kommt aus dem gap von .duel-side__who; rechts spiegelt row-reverse die Reihenfolge (Avatar außen, Schild innen) */
+/* Schmale Handys (hoch und quer): Schild kompakter, „(du)“ nur für Screenreader (der grüne Ring zeigt „du“),
+   Runden-Schild in der Mitte weglassen (Runde steht im HUD bzw. über dem Ergebnis) – so bleiben die Namen lesbar */
+@media (max-width: 480px), (orientation: landscape) and (max-height: 520px) {
+  .duel-top .duel-side__who { gap: 6px; }
+  .duel-top .mult-chip { padding: 0 5px; font-size: 0.7rem; border-width: 1.5px; }
+  .duel-top .duel-side__name > .duel-side__you {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .duel-top:not(.duel-top--static) .duel-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); }
+  .duel-top:not(.duel-top--static) .duel-hud > .mult-badge { display: none; }
+}
 .duel-calc__note { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; }

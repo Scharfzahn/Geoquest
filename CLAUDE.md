@@ -419,10 +419,20 @@ Verlassen (Team spielt weiter, Runde ohne Gegangenen, Letzter gibt auf), Party m
 Regression 1 gegen 1 und Party ohne Teams (keine Team-Texte). Desktop 1280×800, Mobil 360/375 px, Querformat 740×360, `prefers-reduced-motion`: kein seitliches Scrollen, keine Konsolenfehler.
 Dabei behoben: Team-Zeile der Rangliste brach auf schmalen Bildschirmen um; „(dein Team)“ schnitt Teamnamen ab (auf Handys nur noch für Screenreader); Querformat-Ergebnis zu schmal (Entfernung ausgeblendet);
 Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildschirm las „überlegt noch“ vor; Auto-Weiter feuerte nach Aufgabe noch einmal.
-**Noch nicht** gegen echtes Supabase/Google/Twitch getestet (siehe „Was Noah noch selbst tun muss“). Punkte-Formel unverändert (siehe Gespräch: Konstante 14916,862 ist unbestätigt, größere `map_size_km` macht milder).
+**Noch nicht** gegen echtes Supabase/Google/Twitch getestet (siehe „Was Noah noch selbst tun muss“). Punkte-Formel unverändert: **`map_size_km` bleibt 14916,862** (Konstante der GeoGuessr-Weltkarte; Noah hat am 06.12. entschieden, nicht milder zu machen – 20000 wäre z. B. 1000 km ≈ 3033 statt 2558 Punkte). Falls doch: `_clean_settings` per neuer Migration ändern (gilt nur für neue Spiele, der Wert steht in `games.settings`).
 
 
 ## Nachtrag: Bewegen / iOS-Bewegungsabfrage
 
 - „Bewegung und Ausrichtung“-Abfrage auf iOS kam von Google Street View (Gerätesensoren). `js/maps.js` ersetzt `DeviceOrientationEvent/DeviceMotionEvent.requestPermission` durch „denied“, `panorama.js` setzt `motionTracking:false`. Auf echtem iOS noch nicht geprüft.
 - „Bewegen geht nicht“ ließ sich ohne echten Google-Key nicht nachstellen; `js/location.js` nimmt jetzt nur Panoramen mit Verknüpfungen (`links`) und Google-Copyright. Falls es weiter auftritt: Gerät, Modus und Einstellung „Bewegen“ erfragen.
+
+## Nachtrag: Layout `.mult-chip` (Duell-HP-Kopf)
+
+- Geprüft mit Playwright (Test-Seite rendert `hudMarkup` + `duelHudMarkup`/`duelFinalMarkup` mit Mock-Spielstand; nicht im Repo) in 360×740, 375×667, 740×360 und 1280×800,
+  1 gegen 1 (kurze und 20-Zeichen-Namen) und Team-Duell, Runde/Ergebnis/Endbildschirm: kein seitliches Scrollen, keine Konsolenfehler.
+- Behoben: Rechts stand das Schild außen neben dem Avatar (`order: -1` mit `row-reverse`) – jetzt spiegelbildlich innen. Auf schmalen Handys/quer blieben vom Namen nur „N…“:
+  dort jetzt kompaktes Schild, „(du)“ nur für Screenreader (grüner Ring zeigt „du“), das Runden-Schild in der Mitte entfällt (Runde steht im HUD bzw. über dem Ergebnis).
+  Team-Duell: Zeile 1 Teamname + Schild, Zeile 2 Mitglieder (vorher rutschte das Schild je nach Namenslänge in eine andere Zeile); „(dein Team)“ im HP-Kopf nur für Screenreader.
+- „Bewegen geht nicht“: noch keine Gerätedetails von Noah (Gerät, Browser, Modus, Einstellung „Bewegen“ an/aus) – offen.
+
