@@ -31,11 +31,13 @@ von Freunden gedacht: Angemeldet wird mit Twitch (freigeschaltete Konten) oder �
 | Modus | Spieler | Ablauf |
 | --- | --- | --- |
 | **Solo** | 1 | Startet sofort. Feste Rundenzahl (Standard 5), ohne Zeitlimit, wenn du willst. |
-| **Party** | 1–20 | Der **Host** erstellt einen Raum und teilt den 6-stelligen Code oder den Einladungslink. Alle raten denselben Ort; nach jeder **Runde** gibt es eine Rangliste, am Ende ein Podium. |
+| **Party** | 1–20 | Der **Host** erstellt einen Raum und teilt den 6-stelligen Code oder den Einladungslink. Alle raten denselben Ort; nach jeder **Runde** gibt es eine Rangliste, am Ende ein Podium. Optional in **2–4 Teams**. |
 | **Duell** | genau 2 | Beide starten mit gleich vielen Lebenspunkten (Standard 6.000). Wer schlechter tippt, verliert Lebenspunkte. Es geht so lange weiter, bis jemand bei 0 steht. |
+| **Team-Duell** | 2–8 | Wie das Duell, aber zwei Teams mit gemeinsamen Lebenspunkten. Jeder tippt selbst, pro Team zählt der beste Tipp. |
 
 Vor dem Start einstellbar: Rundenzahl (1–20, nicht im Duell), Zeitlimit pro Runde (aus oder 10 s bis 10 min),
-ob Bewegen, Zoomen und Drehen im Panorama erlaubt sind, im Duell die Lebenspunkte (1.000–20.000).
+ob Bewegen, Zoomen und Drehen im Panorama erlaubt sind, im Duell die Lebenspunkte (1.000–20.000) und die Spielart (1 gegen 1 oder Team-Duell),
+in der Party die Teams (aus, 2, 3 oder 4) und die Teamwertung.
 
 ## Regeln
 
@@ -59,6 +61,16 @@ nächste Mitspieler.
 - Sobald einer getippt hat, bleiben dem anderen noch 15 Sekunden.
 - Bei 0 Lebenspunkten ist das Duell verloren. Aufgeben zählt als Niederlage.
 - Nach dem Ende gibt es eine Revanche mit denselben Einstellungen.
+
+**Teams** (angelehnt an die Team-Duelle von GeoGuessr; Teams in der Party sind eine eigene Erweiterung):
+
+- In der Lobby wählt jeder sein Team mit „Beitreten“, der Host kann andere verschieben. Wer neu kommt, landet im kleinsten Team.
+- Gestartet wird erst, wenn mindestens zwei Teams besetzt sind.
+- **Team-Duell (2 Teams, bis 8 Spieler):** Alle Mitglieder eines Teams teilen sich die Lebenspunkte. Jeder tippt selbst, pro Runde zählt der
+  **beste Tipp** des Teams. Das schlechtere Team verliert `(bester Teamwert − eigener Teamwert) × Multiplikator`. Nach dem ersten Tipp (von irgendwem)
+  bleiben allen anderen 15 Sekunden. Wer das Spiel verlässt, lässt sein Team weiterspielen; geht der Letzte eines Teams, gibt das Team auf.
+- **Party mit Teams (2–4 Teams):** feste Rundenzahl. Teamwertung je Runde wahlweise **Bester Tipp** oder **Durchschnitt** (gerundet); das Team mit der
+  größten Summe gewinnt. Zusätzlich gibt es weiter das Podium der besten Einzelspieler.
 
 Punkte, Entfernungen und Schaden rechnet die Datenbank, nicht der Browser.
 

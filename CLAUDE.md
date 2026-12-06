@@ -64,6 +64,7 @@ Alle mit RLS, nur Lesen für freigeschaltete Spieler (`is_player()`), Schreiben 
 | `ensure_profile()` | nach Twitch-Login Profil anlegen (prüft Allowlist) |
 | `create_game(mode, settings)` | `mode`: `solo` / `party` / `duel`; liefert Raum mit 6-stelligem `code` |
 | `join_game(code)`, `leave_game(game_id)`, `update_settings(game_id, settings)` | Lobby |
+| `set_team(game_id, user_id, team)` | Team wählen (nur Lobby): `user_id = null` = ich selbst, andere verschieben nur der Host |
 | `start_game(game_id, lat, lng, pano)` | Host startet; **der Client sucht den Ort** (Street-View-Abdeckung prüfen) |
 | `submit_guess(round_id, lat, lng)` | Tipp; Server rechnet Distanz/Punkte, löst Runde auf, wenn alle geraten haben |
 | `finish_round(round_id, force)` | Zeit abgelaufen → jeder Mitspieler darf auflösen (Server prüft die Uhr) |
@@ -75,7 +76,7 @@ den Spielstand neu laden (klein, robust), nicht einzelne Events zusammensetzen.
 
 `settings` (JSON): `rounds` (1–20, Duell 0 = unbegrenzt), `time_limit_s` (0 = keins, sonst 10–600; Standard Party 120,
 Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlaubt – **nur im Client erzwingen**),
-`start_hp` (nur Duell einstellbar: 1.000–20.000, Standard 6000, sonst fest 6000), `guess_countdown_s` 15, `map_size_km` 14916.862.
+`start_hp` (nur Duell einstellbar: 1.000–20.000, Standard 6000, sonst fest 6000), `teams` (Party 0/2/3/4, Duell 0/2 = Team-Duell, Solo 0), `team_scoring` (nur Party: `best`/`avg`), `guess_countdown_s` 15, `map_size_km` 14916.862.
 
 ### Spielregeln (so implementiert)
 
@@ -84,6 +85,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
   `(Punkte des Besseren − eigene Punkte) × Multiplikator` HP (Runde 1–2 ×1, 3–4 ×1,5, 5–6 ×2, 7–8 ×2,5 …).
   Nach dem ersten Tipp bekommt der Gegner 15 s. Wer nicht tippt, bekommt 0 Punkte. 0 HP = verloren.
   Aufgeben (`leave_game` im Duell) = Niederlage.
+- Teams: siehe Abschnitt „Teams“ (Team-Duell mit gemeinsamen HP, Party mit Team-Wertung).
 - Party/Solo: feste Rundenzahl, Summe der Punkte, Rangliste. Runde endet, sobald alle geraten haben oder die Zeit um ist.
 - Tipps der anderen sind erst nach Auflösung der Runde lesbar (RLS). „Hat schon geraten“-Haken über
   `game_players.guessed_round = games.current_round`.
@@ -136,6 +138,8 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 - [x] Frontend 4: Lobby/Party in Echtzeit, Rangliste, Podium (Stand: siehe unten)
 - [x] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation, Endbildschirm, Revanche)
 - [x] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff (Stand: siehe „Stand nach Schritt 6“)
+- [x] Teams (Team-Duell + Party mit Teams), getestet (siehe „Teams“)
+- [x] Neues Logo (App-Icon mit Weltkugel + Pin, nach Logo-Board; `img/logo*.svg`, Favicon, PWA-Icons, og-image; auch im Schulplaner-Repo als `public/img/partner/geoquest.svg`, Branch `claude/geoquest-logo`)
 
 ## Frontend-Konventionen (geplant)
 
@@ -375,7 +379,7 @@ Verhalten / Entscheidungen:
   Konsolenfehler/-warnungen. **Noch nicht** gegen echtes Supabase/Google/Twitch/Schulplaner getestet (braucht Noahs Einstellungen oben).
 
 
-## Teams (in Arbeit – Datenbank fertig, Oberfläche geschrieben, aber noch NICHT getestet)
+## Teams (fertig und im Browser getestet)
 
 Vorbild GeoGuessr „Team Duels“ (Quellen: Wikipedia „GeoGuessr“, Greasy-Fork-Skript „Team Duels advanced options“):
 jeder tippt selbst, gewertet wird pro Team. Party-Teams gibt es bei GeoGuessr offiziell nicht – die Wertung ist eigene Entscheidung.
@@ -407,5 +411,11 @@ jeder tippt selbst, gewertet wird pro Team. Party-Teams gibt es bei GeoGuessr of
 - `js/game/players-strip.js` – Party-Leiste nach Team sortiert, Ring in Teamfarbe. `js/views/game.js` – Wartetext im Team-Duell „Warten auf die anderen …“,
   Verlassen: Team spielt ohne dich weiter (bzw. Letzter = Team gibt auf), Aufgabe-Toast mit Teamname, Revanche übernimmt `teams: 2`. CSS-Block „Teams“ am Ende von `css/game.css`.
 
-**Offen:** Playwright-Mock-Server (Nachbau der SQL-Logik) um Teams erweitern und alles testen (Lobby-Einteilung, Team-Duell bis K.o. und Verlassen, Party mit Teams best/avg,
-Desktop + 360/375 px, Querformat, `prefers-reduced-motion`, keine Konsolenfehler); Fehler beheben; README (Modi/Regeln) und RPC-Tabelle oben um `set_team` ergänzen; Fahrplan-Punkt abhaken.
+**Getestet** (Playwright; der „Server“ war ein **echtes Postgres 16** mit allen Migrationen, per kleiner Brücke an einen Supabase-Client-Mock gehängt – so läuft die echte SQL-Logik;
+Google Maps gemockt; Spieler in getrennten Browser-Kontexten; Skripte nicht im Repo): Lobby (Einteilung, „Beitreten“, Host verschiebt, Startsperre, Einstellungen Teams an/aus + Wertung, Team-Duell-Dialog),
+Team-Duell 2 gegen 2 (HUD mit Haken + Countdown, Rechenweg = Datenbank, Treffer, automatisch nächste Runde, K.o., Sieg/Niederlage nach `winner_team`, Profil-Statistik, Revanche mit `teams: 2`),
+Verlassen (Team spielt weiter, Runde ohne Gegangenen, Letzter gibt auf), Party mit 3 Teams (`best` und `avg`: Team-Rangliste, Teamsummen = Datenbank, Titel, Podium),
+Regression 1 gegen 1 und Party ohne Teams (keine Team-Texte). Desktop 1280×800, Mobil 360/375 px, Querformat 740×360, `prefers-reduced-motion`: kein seitliches Scrollen, keine Konsolenfehler.
+Dabei behoben: Team-Zeile der Rangliste brach auf schmalen Bildschirmen um; „(dein Team)“ schnitt Teamnamen ab (auf Handys nur noch für Screenreader); Querformat-Ergebnis zu schmal (Entfernung ausgeblendet);
+Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildschirm las „überlegt noch“ vor; Auto-Weiter feuerte nach Aufgabe noch einmal.
+**Noch nicht** gegen echtes Supabase/Google/Twitch getestet (siehe „Was Noah noch selbst tun muss“). Punkte-Formel unverändert (siehe Gespräch: Konstante 14916,862 ist unbestätigt, größere `map_size_km` macht milder).

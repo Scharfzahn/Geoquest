@@ -634,6 +634,13 @@
 .team-row__members { display: flex; }
 .team-row__members .avatar { --size: 22px; margin-left: -6px; box-shadow: 0 0 0 2px var(--bg-base); }
 .team-list { max-height: none; }
+/* Team-Zeile hat sechs Spalten (Platz, Punkt, Name, Mitglieder, +Punkte, Gesamt) – auch dort, wo die Rangliste fünf hat */
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .team-row { grid-template-columns: 20px 14px minmax(0, 1fr) auto auto auto; gap: 6px; }
+  .team-row__members { display: flex; }
+  .team-row__members .avatar { --size: 20px; }
+  .team-row__name .muted { display: none; } /* „(dein Team)“: die Hervorhebung der Zeile zeigt es schon */
+}
 
 /* Endabrechnung: Teamwertung */
 .team-final__list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
@@ -654,4 +661,19 @@
 @media (max-width: 720px) {
   .duel-members { padding-left: 6px; }
   .duel-side--team .duel-side__avatar .avatar { --size: 20px; }
+}
+
+/* Schmale Handys: „(dein Team)“ würde den Teamnamen abschneiden – optisch weglassen, für Screenreader bleibt es */
+@media (max-width: 480px), (orientation: landscape) and (max-height: 520px) {
+  .duel-team__name .duel-side__you,
+  .duel-row__name .duel-side__you {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+}
+
+/* Handy quer: schmale Ergebnisspalte – Entfernung weglassen, damit Namen lesbar bleiben */
+@media (orientation: landscape) and (max-height: 520px) {
+  .duel-row { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+  .duel-row__dist { display: none; }
 }
