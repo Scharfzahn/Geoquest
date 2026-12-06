@@ -77,11 +77,36 @@ class LobbyView {
       }
       this.st = st;
       if (st.game.status !== 'lobby') { navigate(`/spiel/${this.code}`); return; }
-      this.unsub = subscribeGame(st.game.id, () => this.reload(), (ok) => { this.live = ok; });
-      this.poll = setInterval(() => { if (!document.hidden) this.reload(); }, POLL_MS);
-      this.build();
+      // Solo hat keine Lobby: Ort suchen und sofort losspielen (klappt das nicht, gibt es die Lobby mit „Starten“)
+      if (st.game.mode === 'solo' && this.isHost && hasGoogleKey()) {
+        if (await this.autoStartSolo()) return;
+        if (this.dead) return;
+      }
+      this.enter();
     } catch (err) {
       if (!this.dead) this.showMessage({ icon: 'alert', title: 'Verbindung fehlgeschlagen', text: err.message, retry: true });
+    }
+  }
+
+  /** Lobby anzeigen und live halten. */
+  enter() {
+    this.unsub = subscribeGame(this.st.game.id, () => this.reload(), (ok) => { this.live = ok; });
+    this.poll = setInterval(() => { if (!document.hidden) this.reload(); }, POLL_MS);
+    this.build();
+  }
+
+  /** Solo: Lade-Anzeige, Ort suchen, Spiel starten. Gibt true zurück, wenn es losging. */
+  async autoStartSolo() {
+    render(this.root, html`<div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin">${icon('pin')}</span><span class="pin-loader__shadow"></span></div><span>Dein Ort wird gesucht …</span></div>`);
+    try {
+      const loc = await findLocation();
+      if (this.dead) return true;
+      await rpc('start_game', { p_game_id: this.st.game.id, p_lat: loc.lat, p_lng: loc.lng, p_pano: loc.pano });
+      navigate(`/spiel/${this.code}`);
+      return true;
+    } catch (err) {
+      if (!this.dead) toast.error(err.message, { title: 'Start nicht möglich' });
+      return false;
     }
   }
 
@@ -270,6 +295,7 @@ class LobbyView {
     render($('#settings', this.root), html`
       <dl class="lobby-facts">
         <div><dt>Runden</dt><dd>${rounds}</dd></div>
+        ${this.game.mode === 'duel' ? html`<div><dt>Lebenspunkte</dt><dd>${fmtNum(s.start_hp ?? 6000)}</dd></div>` : ''}
         <div><dt>Zeitlimit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
       </dl>
       <ul class="lobby-flags" aria-label="Das ist erlaubt">${flag('Bewegen', s.moving)}${flag('Zoomen', s.zooming)}${flag('Drehen', s.rotating)}</ul>`);

@@ -28,7 +28,7 @@ const MODES = {
   duel: {
     name: 'Duell', icon: 'swords', tone: 'card__icon--green',
     text: 'Eins gegen eins. Wer schlechter rät, verliert Lebenspunkte.',
-    detail: 'Zwei Spieler, je 6.000 Lebenspunkte. Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis jemand bei 0 steht.',
+    detail: 'Zwei Spieler mit gleich vielen Lebenspunkten (einstellbar). Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis jemand bei 0 steht.',
   },
 };
 
@@ -52,7 +52,7 @@ function settingsForm(mode, s) {
       ${settingsFields(mode, s)}
       <div class="dialog__actions" style="margin-top:0">
         <button type="button" class="btn btn--ghost" data-close>Abbrechen</button>
-        <button type="submit" class="btn btn--success" id="mode-submit">${icon('play')} Raum erstellen</button>
+        <button type="submit" class="btn btn--success" id="mode-submit">${icon('play')} ${mode === 'solo' ? 'Los geht’s' : 'Raum erstellen'}</button>
       </div>
     </form>`;
 }
@@ -80,7 +80,7 @@ async function openModeDialog(mode) {
       navigate(`/lobby/${game.code}`);
     } catch (err) {
       btn.classList.remove('is-loading');
-      toast.error(err.message, { title: 'Raum konnte nicht erstellt werden' });
+      toast.error(err.message, { title: mode === 'solo' ? 'Spiel konnte nicht erstellt werden' : 'Raum konnte nicht erstellt werden' });
     }
   });
 }

@@ -75,12 +75,12 @@ den Spielstand neu laden (klein, robust), nicht einzelne Events zusammensetzen.
 
 `settings` (JSON): `rounds` (1–20, Duell 0 = unbegrenzt), `time_limit_s` (0 = keins, sonst 10–600; Standard Party 120,
 Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlaubt – **nur im Client erzwingen**),
-`start_hp` 6000, `guess_countdown_s` 15, `map_size_km` 14916.862.
+`start_hp` (nur Duell einstellbar: 1.000–20.000, Standard 6000, sonst fest 6000), `guess_countdown_s` 15, `map_size_km` 14916.862.
 
 ### Spielregeln (so implementiert)
 
 - Punkte = `5000 · e^(−10 · Entfernung_km / 14916.862)`, bis 25 m volle 5000. 5 Runden → max. 25 000.
-- Duell (genau 2 Spieler): 6000 HP je Spieler. Nach jeder Runde verliert der Schlechtere
+- Duell (genau 2 Spieler): `start_hp` HP je Spieler (Standard 6000, in der Lobby/beim Erstellen einstellbar; `start_game` setzt beide darauf). Nach jeder Runde verliert der Schlechtere
   `(Punkte des Besseren − eigene Punkte) × Multiplikator` HP (Runde 1–2 ×1, 3–4 ×1,5, 5–6 ×2, 7–8 ×2,5 …).
   Nach dem ersten Tipp bekommt der Gegner 15 s. Wer nicht tippt, bekommt 0 Punkte. 0 HP = verloren.
   Aufgeben (`leave_game` im Duell) = Niederlage.
@@ -264,4 +264,12 @@ Verhalten / Entscheidungen:
 - Getestet mit Playwright (Supabase-Mock mit nachgebauter Server-Logik, Google-Maps-Mock; Skripte nicht im Repo): Lobby mit 3 Spielern (Beitritt per Link, Kopieren, Einstellungen ändern + Fehler-Toast, Verlassen, Host-Wechsel,
   Duell voll/1 Spieler, Solo), kompletter Party-Ablauf mit 3 Runden (Haken, „Runde beenden“, Rangliste mit Pfeilen, Host verlässt Spiel, Zeitlimit, Podium/Diagramm/Tabelle), ohne Echtzeit (Abfrage),
   Desktop 1280×800, Mobil 360/375 px ohne seitliches Scrollen, `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen echtes Supabase/Google getestet.
+
+### Nachtrag zu Schritt 4: Solo sofort, Duell-Lebenspunkte
+
+- **Solo hat keine Lobby mehr:** Dialog-Knopf „Los geht’s“ → `create_game` → `#/lobby/CODE` zeigt nur „Dein Ort wird gesucht …“, sucht den Ort, ruft `start_game` und leitet auf `#/spiel/CODE`.
+  Klappt die Ortssuche nicht (oder fehlt der Maps-Key), erscheint die normale Lobby mit „Starten“. Solo hat serverseitig max. 1 Spieler (`join_game` lehnt andere ab).
+- **Duell-Lebenspunkte einstellbar:** Regler „Lebenspunkte“ (1.000–20.000, Schritt 500) in `js/settings-form.js` (Erstellen-Dialog und Lobby-„Ändern“), Anzeige in der Lobby; `settings.start_hp`.
+  **Migration** `20261206000004_duel_start_hp.sql` (per MCP angewendet, getestet): `_clean_settings` übernimmt `start_hp` im Duell (auf 100 gerundet, begrenzt), `start_game` setzt `game_players.hp` beider Spieler auf `start_hp`.
+  Frontend 5 muss die HP-Balken also mit `settings.start_hp` als Maximum zeichnen (nicht fest 6000).
 
