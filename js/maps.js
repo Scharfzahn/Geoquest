@@ -15,6 +15,13 @@ export class MapsError extends Error {
   }
 }
 
+// Street View fragt auf iPhone/iPad sonst von selbst nach „Bewegung und Ausrichtung“ (Kreisel/Neigung). Wir brauchen das
+// nicht (Blick wird per Finger/Maus gesteuert) – die Anfrage läuft ins Leere, bevor Google sie stellen kann.
+for (const name of ['DeviceOrientationEvent', 'DeviceMotionEvent']) {
+  const Ev = window[name];
+  if (Ev && typeof Ev.requestPermission === 'function') Ev.requestPermission = () => Promise.resolve('denied');
+}
+
 let loading = null;
 let authFailed = false;
 

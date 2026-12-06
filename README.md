@@ -57,7 +57,7 @@ nächste Mitspieler.
 **Duell:**
 
 - Nach jeder Runde verliert der Schlechtere `(Punkte des Besseren − eigene Punkte) × Multiplikator` Lebenspunkte.
-- Der Multiplikator steigt alle zwei Runden: Runde 1–2 ×1, 3–4 ×1,5, 5–6 ×2, 7–8 ×2,5 und so weiter.
+- Jede Seite hat ihren **eigenen Multiplikator**: Er startet bei ×1, steigt mit jeder gewonnenen Runde um 0,5 (gilt ab der nächsten Runde) und fällt nach einer verlorenen Runde auf ×1 zurück. Bei Gleichstand ändert sich nichts. Es zählt der Multiplikator des Gewinners.
 - Sobald einer getippt hat, bleiben dem anderen noch 15 Sekunden.
 - Bei 0 Lebenspunkten ist das Duell verloren. Aufgeben zählt als Niederlage.
 - Nach dem Ende gibt es eine Revanche mit denselben Einstellungen.
@@ -67,7 +67,7 @@ nächste Mitspieler.
 - In der Lobby wählt jeder sein Team mit „Beitreten“, der Host kann andere verschieben. Wer neu kommt, landet im kleinsten Team.
 - Gestartet wird erst, wenn mindestens zwei Teams besetzt sind.
 - **Team-Duell (2 Teams, bis 8 Spieler):** Alle Mitglieder eines Teams teilen sich die Lebenspunkte. Jeder tippt selbst, pro Runde zählt der
-  **beste Tipp** des Teams. Das schlechtere Team verliert `(bester Teamwert − eigener Teamwert) × Multiplikator`. Nach dem ersten Tipp (von irgendwem)
+  **beste Tipp** des Teams. Das schlechtere Team verliert `(bester Teamwert − eigener Teamwert) × Multiplikator des siegreichen Teams`. Nach dem ersten Tipp (von irgendwem)
   bleiben allen anderen 15 Sekunden. Wer das Spiel verlässt, lässt sein Team weiterspielen; geht der Letzte eines Teams, gibt das Team auf.
 - **Party mit Teams (2–4 Teams):** feste Rundenzahl. Teamwertung je Runde wahlweise **Bester Tipp** oder **Durchschnitt** (gerundet); das Team mit der
   größten Summe gewinnt. Zusätzlich gibt es weiter das Podium der besten Einzelspieler.

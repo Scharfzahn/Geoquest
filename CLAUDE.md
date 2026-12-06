@@ -82,7 +82,8 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 
 - Punkte = `5000 · e^(−10 · Entfernung_km / 14916.862)`, bis 25 m volle 5000. 5 Runden → max. 25 000.
 - Duell (genau 2 Spieler): `start_hp` HP je Spieler (Standard 6000, in der Lobby/beim Erstellen einstellbar; `start_game` setzt beide darauf). Nach jeder Runde verliert der Schlechtere
-  `(Punkte des Besseren − eigene Punkte) × Multiplikator` HP (Runde 1–2 ×1, 3–4 ×1,5, 5–6 ×2, 7–8 ×2,5 …).
+  `(Punkte des Besseren − eigene Punkte) × Multiplikator des Besseren` HP. **Jede Seite hat einen eigenen Multiplikator** (`game_players.multiplier`, Migration `20261206000007_duel_multipliers.sql`, per MCP angewendet): Start ×1, Sieg +0,5 (gilt ab der nächsten Runde), Niederlage → ×1, Gleichstand ändert nichts; in `guesses.multiplier` steht der Wert der Runde. Team-Duell: Multiplikator je Team. UI: `.mult-chip` je Seite im HP-Kopf (`sideMult`/`multChip` in `duel.js`).
+  **Zeitablauf:** gesetzter, nicht bestätigter Pin wird automatisch abgegeben (`AUTO_SUBMIT_PIN_ON_TIMEOUT = true`); `finish_round` wartet 2 s nach `ends_at`.
   Nach dem ersten Tipp bekommt der Gegner 15 s. Wer nicht tippt, bekommt 0 Punkte. 0 HP = verloren.
   Aufgeben (`leave_game` im Duell) = Niederlage.
 - Teams: siehe Abschnitt „Teams“ (Team-Duell mit gemeinsamen HP, Party mit Team-Wertung).
@@ -241,7 +242,7 @@ Neue Dateien (alle ohne Build, Kopfzeile + AGPL-Hinweis vorhanden):
 Verhalten / Entscheidungen:
 
 - **Timer:** nach `rounds.ends_at` und Serveruhr. Bei 0: Pin sperren, Toast „Zu spät“, `finish_round(p_round_id, p_force: false)` bis `true` (max. 15×, 0,8 s Abstand), dann neu laden.
-  **Nicht bestätigter Pin zählt nicht (0 Punkte)** – Schalter `AUTO_SUBMIT_PIN_ON_TIMEOUT` oben in `views/game.js`, falls der gesetzte Pin automatisch abgegeben werden soll
+  **Gesetzter, nicht bestätigter Pin wird automatisch abgegeben (Stand jetzt, wie bei GeoGuessr)** – Schalter `AUTO_SUBMIT_PIN_ON_TIMEOUT` oben in `views/game.js`, falls der gesetzte Pin automatisch abgegeben werden soll
   (der Server nimmt Tipps noch 3 s nach Ablauf an).
 - **Ergebnis:** Distanz und Punkte kommen vom Server (`guesses.distance_m/score`). Ablauf: Tipp fällt → Linie wächst → Flagge fällt (mit Welle) → Punkte-Balken (`animateScore`) → Gesamt zählt hoch.
   Party: Liste aller Tipps der Runde (erst nach Auflösung lesbar). „Nächste Runde“ nur für den Host (Duell: jeder, erst 4 s nach Auflösung); der nächste Ort wird **schon beim Anzeigen des Ergebnisses vorab gesucht**.
@@ -419,3 +420,9 @@ Regression 1 gegen 1 und Party ohne Teams (keine Team-Texte). Desktop 1280×800,
 Dabei behoben: Team-Zeile der Rangliste brach auf schmalen Bildschirmen um; „(dein Team)“ schnitt Teamnamen ab (auf Handys nur noch für Screenreader); Querformat-Ergebnis zu schmal (Entfernung ausgeblendet);
 Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildschirm las „überlegt noch“ vor; Auto-Weiter feuerte nach Aufgabe noch einmal.
 **Noch nicht** gegen echtes Supabase/Google/Twitch getestet (siehe „Was Noah noch selbst tun muss“). Punkte-Formel unverändert (siehe Gespräch: Konstante 14916,862 ist unbestätigt, größere `map_size_km` macht milder).
+
+
+## Nachtrag: Bewegen / iOS-Bewegungsabfrage
+
+- „Bewegung und Ausrichtung“-Abfrage auf iOS kam von Google Street View (Gerätesensoren). `js/maps.js` ersetzt `DeviceOrientationEvent/DeviceMotionEvent.requestPermission` durch „denied“, `panorama.js` setzt `motionTracking:false`. Auf echtem iOS noch nicht geprüft.
+- „Bewegen geht nicht“ ließ sich ohne echten Google-Key nicht nachstellen; `js/location.js` nimmt jetzt nur Panoramen mit Verknüpfungen (`links`) und Google-Copyright. Falls es weiter auftritt: Gerät, Modus und Einstellung „Bewegen“ erfragen.

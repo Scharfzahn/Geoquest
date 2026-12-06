@@ -69,8 +69,12 @@ export async function findLocation({ attempts = 36, radius = 50000 } = {}) {
         preference: maps.StreetViewPreference.NEAREST,
         source: maps.StreetViewSource.OUTDOOR, // nur offizielle Außenaufnahmen, keine Nutzerfotos
       });
-      const loc = res?.data?.location;
+      const data = res?.data;
+      const loc = data?.location;
       if (!loc?.pano || !loc.latLng) throw new Error('leer');
+      // Nur Orte, von denen aus man sich bewegen kann (sonst klappt „Bewegen“ nicht) und mit Aufnahmen von Google
+      if (!data.links?.length) throw new Error('keine Verbindungen');
+      if (data.copyright && !/google/i.test(data.copyright)) throw new Error('kein Google-Material');
       return { lat: round6(loc.latLng.lat()), lng: round6(loc.latLng.lng()), pano: loc.pano };
     } catch (err) {
       throw err ?? new Error('keine Abdeckung');

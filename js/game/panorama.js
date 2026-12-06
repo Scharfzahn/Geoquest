@@ -42,6 +42,7 @@ export function createPanorama(el, round, settings, maps) {
   else options.position = { lat: round.lat, lng: round.lng };
 
   const panorama = new maps.StreetViewPanorama(el, options);
+  panorama.setOptions?.({ motionTracking: false, motionTrackingControl: false }); // keine Kreisel-Abfrage auf Handys
   let home = round.pano_id || null;
   let guard = false;
   const povListeners = new Set();

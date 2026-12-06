@@ -677,3 +677,17 @@
   .duel-row { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
   .duel-row__dist { display: none; }
 }
+
+/* Duell: eigener Schadens-Multiplikator je Seite (Schild neben dem Namen) */
+.mult-chip {
+  display: inline-grid; place-items: center; margin-left: 6px; padding: 1px 8px;
+  border-radius: var(--r-pill); font-size: 0.78rem; font-weight: 900; font-style: italic; line-height: 1.5;
+  background: linear-gradient(180deg, #86b4ff, #4467e0); color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+.mult-chip[data-level="2"] { background: linear-gradient(180deg, #ffe98f, #f4c20d); color: var(--text-on-light); }
+.mult-chip[data-level="3"] { background: linear-gradient(180deg, #ffb866, #ee7410); color: #2a1200; }
+.mult-chip[data-level="4"] { background: linear-gradient(180deg, #ff8a8f, #d8262d); border-color: var(--red-400); }
+.mult-chip.is-pop { animation: pop 0.55s var(--ease-spring); }
+.duel-side--right .mult-chip { margin-left: 0; margin-right: 6px; order: -1; }
+.duel-calc__note { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; }

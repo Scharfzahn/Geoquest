@@ -38,11 +38,11 @@ export const title = 'Spiel';
 export const chrome = 'game';
 
 /**
- * Läuft die Zeit ab, während ein Pin gesetzt, aber nicht bestätigt ist: automatisch abgeben?
- * Laut Spielregel („Tippt man nicht rechtzeitig, 0 Punkte“) nein – auf true stellen, wenn der gesetzte Pin zählen soll
- * (der Server nimmt Tipps noch 3 Sekunden nach Ablauf an).
+ * Läuft die Zeit ab, während ein Pin gesetzt, aber noch nicht mit „Raten“ bestätigt ist: Dieser Pin wird automatisch
+ * abgegeben (wie bei GeoGuessr). Bis dahin darf man den Pin noch verschieben. Der Server nimmt Tipps bis 3 s nach Ablauf
+ * an und löst die Runde erst 2 s nach Ablauf auf. Ohne Pin gibt es 0 Punkte.
  */
-const AUTO_SUBMIT_PIN_ON_TIMEOUT = false;
+const AUTO_SUBMIT_PIN_ON_TIMEOUT = true;
 
 const DUEL_NEXT_DELAY_MS = 4000; // advance_round im Duell: frühestens 4 s nach der Auflösung (prüft der Server)
 /**
@@ -574,7 +574,14 @@ class GameView {
     if (!mine && !this.submitted) {
       if (AUTO_SUBMIT_PIN_ON_TIMEOUT && this.guessMap?.pin) {
         const pin = this.guessMap.pin;
-        try { await rpc('submit_guess', { p_round_id: round.id, p_lat: pin.lat, p_lng: pin.lng }); this.submitted = true; } catch { /* Zeit zu knapp */ }
+        this.guessMap.lock(); // ab jetzt nicht mehr verschieben
+        try {
+          await rpc('submit_guess', { p_round_id: round.id, p_lat: pin.lat, p_lng: pin.lng });
+          this.submitted = true;
+          toast.info('Die Zeit ist abgelaufen – dein gesetzter Pin wurde abgegeben.', { title: 'Zeit um' });
+        } catch {
+          toast.warning('Die Zeit ist abgelaufen – dein Pin ist leider zu spät angekommen.', { title: 'Zu spät' });
+        }
       } else {
         toast.warning('Die Zeit ist abgelaufen – für diese Runde gibt es 0 Punkte.', { title: 'Zu spät' });
       }

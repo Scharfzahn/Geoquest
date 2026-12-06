@@ -3,7 +3,7 @@
 // Geoquest – Duell: HP-Kopf (zwei HP-Balken + Schadens-Multiplikator + 15-s-Countdown), Schaden nach der Runde
 // mit Rechenweg und Treffer-Animation, Endbildschirm (Sieg/Niederlage, HP-Verlauf, Runden-Tabelle, Revanche).
 //
-// Alles wird aus dem Spielstand abgeleitet (games / game_players.hp / rounds.multiplier / guesses.damage);
+// Alles wird aus dem Spielstand abgeleitet (games / game_players.hp + multiplier / guesses.damage + multiplier);
 // gerechnet wird auf dem Server (_finish_round). Der Browser zeigt nur an.
 //
 // Team-Duell (settings.teams = 2): Eine „Seite“ ist ein Team (Mitglieder teilen sich die HP, jeder Tipp eines
@@ -66,6 +66,20 @@ const sideDamage = (st, round, side) => Math.max(0, ...side.members.map((m) => g
 
 const finishedRounds = (st) => st.rounds.filter((r) => r.finished_at);
 
+/**
+ * Schadens-Multiplikator einer Seite (jeder hat seinen eigenen: ×1, +0,5 pro gewonnener Runde, nach einer verlorenen zurück auf ×1).
+ * Mit aufgelöster `round`: der Wert zu Beginn dieser Runde (steht in den Tipps der Runde); sonst der aktuelle Wert aus game_players.
+ */
+export function sideMult(st, side, round = null) {
+  if (round?.finished_at) {
+    for (const m of side.members) {
+      const g = guessOf(st, round.id, m.user_id);
+      if (g?.multiplier != null) return Number(g.multiplier);
+    }
+  }
+  return Number(side.lead.multiplier) || 1;
+}
+
 /** HP einer Person vor einer Runde (Startwert minus Schaden aller früher aufgelösten Runden). */
 export function hpBefore(st, userId, roundNo) {
   let hp = startHp(st);
@@ -114,7 +128,10 @@ export function roundDamage(st, round, meId) {
     dmg: Math.max(dm, dop),
     best: Math.max(sm, so),
     worst: Math.min(sm, so),
-    mult: Number(round.multiplier) || 1,
+    // Schaden = Differenz × Multiplikator des GEWINNERS (zu Beginn der Runde)
+    mult: loser ? sideMult(st, loser === me ? opp : me, round) : 1,
+    multMe: me ? sideMult(st, me, round) : 1,
+    multOpp: opp ? sideMult(st, opp, round) : 1,
   };
 }
 
@@ -135,8 +152,15 @@ function memberAvatar(p, { meId, done, ring, status = true }) {
     </span>`;
 }
 
+/** Kleines Schild mit dem eigenen Multiplikator (nur sichtbar, wenn die Seite Schaden macht: ab ×1,5 hervorgehoben). */
+function multChip(mult, mine) {
+  if (mult == null) return '';
+  const who = mine ? 'Dein Schaden' : 'Sein Schaden';
+  return html`<span class="mult-chip" data-level="${multLevel(mult)}" title="${who}: ${fmtMult(mult)}"><span class="sr-only">${who} </span>${fmtMult(mult)}</span>`;
+}
+
 /** Eine Seite im HP-Kopf. `done(p)`: hat diese Person schon getippt? */
-function side(sd, { hp, max, right, meId, done: doneFn = null }) {
+function side(sd, { hp, max, right, meId, mult = null, done: doneFn = null }) {
   const status = !!doneFn;
   const done = doneFn ?? (() => false);
   const isMine = sd.key === 'me';
@@ -146,6 +170,7 @@ function side(sd, { hp, max, right, meId, done: doneFn = null }) {
       <div class="duel-side duel-side--team ${right ? 'duel-side--right' : ''}" data-side="${sd.key}" style="${teamStyle(sd.team)}">
         <div class="duel-side__who">
           <span class="duel-side__name duel-team__name">${sd.name}${isMine ? html` <span class="duel-side__you">(dein Team)</span>` : ''}</span>
+          ${multChip(mult, isMine)}
           <span class="duel-team__members">${sd.members.map((p) => memberAvatar(p, { meId, done: done(p), status, ring: p.user_id === meId ? 'green' : '' }))}</span>
         </div>
         ${hpBar({ side: right ? 'right' : 'left', id: barId, hp, max })}
@@ -162,6 +187,7 @@ function side(sd, { hp, max, right, meId, done: doneFn = null }) {
           ${status ? html`<span class="sr-only duel-member__status">${d ? 'hat getippt' : 'überlegt noch'}</span>` : ''}
         </span>
         <span class="duel-side__name">${p.name}${isMine ? html` <span class="duel-side__you">(du)</span>` : ''}</span>
+        ${multChip(mult, isMine)}
       </div>
       ${hpBar({ side: right ? 'right' : 'left', id: barId, hp, max })}
     </div>`;
@@ -175,17 +201,16 @@ export function duelHudMarkup(st, round, meId, { hp = {}, countdown = true } = {
   const { me, opp } = duelSides(st, meId);
   if (!me || !opp) return '';
   const max = startHp(st);
-  const mult = Number(round?.multiplier) || 1;
   const hpOf = (sd) => hp[sd.lead.user_id] ?? sd.lead.hp ?? max;
   const done = (p) => !!round && !round.finished_at && p.guessed_round >= round.round_no;
   return html`
     <div class="duel-top ${me.isTeam ? 'duel-top--teams' : ''}" id="duel">
       <div class="duel-hud">
-        ${side(me, { hp: hpOf(me), max, right: false, meId, done })}
-        <div class="mult-badge" id="duel-mult" data-level="${multLevel(mult)}" title="Schaden in dieser Runde ${fmtMult(mult)}">
-          <span class="mult-badge__label">Schaden</span><span class="mult-badge__value">${fmtMult(mult)}</span>
+        ${side(me, { hp: hpOf(me), max, right: false, meId, done, mult: sideMult(st, me, round) })}
+        <div class="mult-badge" id="duel-mult" data-level="1" title="Runde ${round?.round_no ?? ''}">
+          <span class="mult-badge__label">Runde</span><span class="mult-badge__value">${round?.round_no ?? ''}</span>
         </div>
-        ${side(opp, { hp: hpOf(opp), max, right: true, meId, done })}
+        ${side(opp, { hp: hpOf(opp), max, right: true, meId, done, mult: sideMult(st, opp, round) })}
       </div>
       ${countdown ? html`
         <div class="duel-countdown" id="duel-cd" hidden>
@@ -196,10 +221,9 @@ export function duelHudMarkup(st, round, meId, { hp = {}, countdown = true } = {
     </div>`;
 }
 
-/** Den Multiplikator beim Rundenstart kurz aufpoppen lassen (ab ×1,5 mit Hinweis). */
+/** Die Multiplikator-Schilder beim Rundenstart kurz aufpoppen lassen (nur die ab ×1,5). */
 export function popMultiplier(root) {
-  const badge = $('#duel-mult', root);
-  if (badge) replayClass(badge, 'is-pop');
+  root.querySelectorAll('.mult-chip:not([data-level="1"])').forEach((chip) => replayClass(chip, 'is-pop'));
 }
 
 /**
@@ -283,6 +307,20 @@ export function updateDuelHud(root, st, round, meId, { iGuessed = false } = {}) 
 
 // ───────────────────────── Ergebnis der Runde ─────────────────────────
 
+/** Hinweis nach dem Rechenweg: Multiplikator des Gewinners steigt, der des Verlierers fällt zurück. */
+function multNote(d) {
+  if (!d.loser) return '';
+  const meWon = d.loser.key === 'opp';
+  const winner = meWon ? d.me : d.opp;
+  const wMult = meWon ? d.multMe : d.multOpp;
+  const lMult = meWon ? d.multOpp : d.multMe;
+  const parts = [meWon
+    ? `Dein Multiplikator steigt auf ${fmtMult(wMult + 0.5)}`
+    : `Der Multiplikator von ${winner.name} steigt auf ${fmtMult(wMult + 0.5)}`];
+  if (lMult > 1) parts.push(meWon ? `der von ${d.loser.name} fällt auf ×1` : 'deiner fällt auf ×1');
+  return html`<span class="duel-calc__note">${parts.join(' · ')}</span>`;
+}
+
 /** Überschrift + Zeilen (Distanz, Punkte) + Rechenweg für die Ergebnis-Karte. */
 export function duelResultMarkup(st, round, meId) {
   const d = roundDamage(st, round, meId);
@@ -351,6 +389,7 @@ export function duelResultMarkup(st, round, meId) {
       ${d.loser
         ? html`<span class="duel-calc__label">Schaden</span> <span class="duel-calc__math num">${damageFormula(d)}</span>`
         : html`<span class="duel-calc__label">Schaden</span> <span class="duel-calc__math">Gleich viele Punkte – niemand verliert HP.</span>`}
+      ${ko ? '' : multNote(d)}
     </p>`;
   return { title, body };
 }
@@ -402,7 +441,7 @@ function roundsTable(st, me, opp) {
       <table class="round-table duel-table">
         <thead><tr>
           <th class="round-table__name" scope="col">Runde</th>
-          <th scope="col">Schaden</th>
+          <th scope="col">Multiplikator <span class="muted small">(du · Gegner)</span></th>
           <th scope="col">${meLabel}</th>
           <th scope="col">${opp.name}</th>
           <th scope="col">HP-Verlust</th>
@@ -415,7 +454,7 @@ function roundsTable(st, me, opp) {
             const db = sideDamage(st, r, opp);
             return html`<tr>
               <th class="round-table__name" scope="row">R${r.round_no}</th>
-              <td class="num">${fmtMult(Number(r.multiplier) || 1)}</td>
+              <td class="num">${fmtMult(sideMult(st, me, r))} · ${fmtMult(sideMult(st, opp, r))}</td>
               <td class="num ${sa > sb ? 'is-best' : sa === 0 ? 'is-zero' : ''}">${fmtNum(sa)}</td>
               <td class="num ${sb > sa ? 'is-best' : sb === 0 ? 'is-zero' : ''}">${fmtNum(sb)}</td>
               <td class="num ${da ? 'duel-table__me' : db ? 'duel-table__opp' : 'is-zero'}">${da ? `${meLabel} −${fmtNum(da)}` : db ? `${opp.name} −${fmtNum(db)}` : '–'}</td>
@@ -466,7 +505,7 @@ export function duelFinalMarkup(st, meId) {
           <div class="duel-top duel-top--static ${team ? 'duel-top--teams' : ''}" id="duel" data-loser="${loser.key}">
             <div class="duel-hud">
               ${side(me, { hp: prev(me), max, right: false, meId })}
-              <div class="mult-badge" data-level="${multLevel(Number(last?.multiplier) || 1)}"><span class="mult-badge__label">Runden</span><span class="mult-badge__value">${rounds.length}</span></div>
+              <div class="mult-badge" data-level="1"><span class="mult-badge__label">Runden</span><span class="mult-badge__value">${rounds.length}</span></div>
               ${side(opp, { hp: prev(opp), max, right: true, meId })}
             </div>
           </div>
