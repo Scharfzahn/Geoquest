@@ -123,7 +123,7 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 6. **Google-API-Key:** Maps JavaScript API aktivieren (Abrechnung nötig), Key anlegen, Application restrictions →
    Websites: **`https://scharfzahn.github.io/*`** und `http://localhost:8080/*` (Browser schicken an Google oft nur den
    Origin ohne Pfad, deshalb nicht auf `/Geoquest/*` verengen); API restrictions → nur „Maps JavaScript API“.
-   Key in `js/config.js` (`googleMapsKey`) eintragen, committen, auf `main` pushen.
+   Der Key steht seit Commit 5bff59a in `js/config.js` (`googleMapsKey`) – nur noch die Referrer-Liste wie oben prüfen.
 7. Optional: Authentication → Sign In / Providers → „Confirm email“ aktiv lassen (Standard).
 
 ## Stand / Fahrplan
@@ -153,7 +153,7 @@ Dateien (alles ohne Build, `python3 -m http.server 8080` im Repo-Ordner genügt 
 - `index.html` – Rahmen: Kopfzeile (Logo, `#header-user` = freier Platz für Login/Profil, Menü), `<main id="main">` mit
   `<div id="view">`, Fußzeile mit „Quellcode“-Link (AGPL §13, Adresse aus `js/config.js`).
 - `css/tokens.css` (Schrift, Farben, Abstände, Bewegung) · `base.css` · `layout.css` · `components.css` · `styleguide.css`.
-- `js/config.js` – Supabase-URL/Key, **`googleMapsKey` (leer, Noah trägt ihn ein)**, `schulplanerUrl`, `repoUrl`.
+- `js/config.js` – Supabase-URL/Key, **`googleMapsKey` (eingetragen, per Referrer beschränkt)**, `schulplanerUrl`, `repoUrl`.
 - `js/supabase.js` – exportiert `sb` (Client aus lokalem `vendor/supabase.js`, PKCE-Flow, damit OAuth mit `?code=` statt
   `#access_token` zurückkommt und das Hash-Routing nicht stört).
 - `js/router.js` – Routen `#/`, `#/lobby/CODE`, `#/spiel/CODE`, `#/styleguide`, sonst 404. **Hashes ohne führendes `#/`
