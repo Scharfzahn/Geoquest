@@ -125,18 +125,20 @@ export function damageFormula({ best, worst, mult, dmg }) {
 
 // ───────────────────────── HP-Kopf (Runde und Ergebnis) ─────────────────────────
 
-function memberAvatar(p, { meId, done, ring }) {
+function memberAvatar(p, { meId, done, ring, status = true }) {
   const left = !isActive(p);
   return html`
     <span class="duel-side__avatar duel-member ${done ? 'is-done' : ''} ${left ? 'is-left' : ''}" data-member="${p.user_id}" title="${p.name}${p.user_id === meId ? ' (du)' : ''}${left ? ' – hat das Spiel verlassen' : ''}">
       ${avatar({ name: p.name, url: p.avatar, size: 'sm', ring })}
       <span class="duel-side__check" aria-hidden="true">${icon('check', { cls: 'icon--sm' })}</span>
-      <span class="sr-only duel-member__status">${p.name}: ${left ? 'hat verlassen' : done ? 'hat getippt' : 'überlegt noch'}</span>
+      ${status || left ? html`<span class="sr-only duel-member__status">${p.name}: ${left ? 'hat verlassen' : done ? 'hat getippt' : 'überlegt noch'}</span>` : ''}
     </span>`;
 }
 
 /** Eine Seite im HP-Kopf. `done(p)`: hat diese Person schon getippt? */
-function side(sd, { hp, max, right, meId, done = () => false }) {
+function side(sd, { hp, max, right, meId, done: doneFn = null }) {
+  const status = !!doneFn;
+  const done = doneFn ?? (() => false);
   const isMine = sd.key === 'me';
   const barId = isMine ? 'hp-me' : 'hp-opp';
   if (sd.isTeam) {
@@ -144,7 +146,7 @@ function side(sd, { hp, max, right, meId, done = () => false }) {
       <div class="duel-side duel-side--team ${right ? 'duel-side--right' : ''}" data-side="${sd.key}" style="${teamStyle(sd.team)}">
         <div class="duel-side__who">
           <span class="duel-side__name duel-team__name">${sd.name}${isMine ? html` <span class="duel-side__you">(dein Team)</span>` : ''}</span>
-          <span class="duel-team__members">${sd.members.map((p) => memberAvatar(p, { meId, done: done(p), ring: p.user_id === meId ? 'green' : '' }))}</span>
+          <span class="duel-team__members">${sd.members.map((p) => memberAvatar(p, { meId, done: done(p), status, ring: p.user_id === meId ? 'green' : '' }))}</span>
         </div>
         ${hpBar({ side: right ? 'right' : 'left', id: barId, hp, max })}
       </div>`;
@@ -157,7 +159,7 @@ function side(sd, { hp, max, right, meId, done = () => false }) {
         <span class="duel-side__avatar duel-member ${d ? 'is-done' : ''}" data-member="${p.user_id}">
           ${avatar({ name: p.name, url: p.avatar, size: 'sm', ring: isMine ? 'green' : 'red' })}
           <span class="duel-side__check" aria-hidden="true">${icon('check', { cls: 'icon--sm' })}</span>
-          <span class="sr-only duel-member__status">${d ? 'hat getippt' : 'überlegt noch'}</span>
+          ${status ? html`<span class="sr-only duel-member__status">${d ? 'hat getippt' : 'überlegt noch'}</span>` : ''}
         </span>
         <span class="duel-side__name">${p.name}${isMine ? html` <span class="duel-side__you">(du)</span>` : ''}</span>
       </div>
@@ -216,6 +218,13 @@ export function updateDuelHud(root, st, round, meId, { iGuessed = false } = {}) 
     const d = did(p);
     const st2 = el.querySelector('.duel-member__status');
     const label = me.isTeam ? `${p.name}: ` : '';
+    // Wer das Spiel verlassen hat, wird ausgegraut (auch mitten in der Runde)
+    const gone = !isActive(p);
+    if (gone !== el.classList.contains('is-left')) {
+      el.classList.toggle('is-left', gone);
+      el.title = `${p.name}${p.user_id === meId ? ' (du)' : ''}${gone ? ' – hat das Spiel verlassen' : ''}`;
+      if (gone && st2) st2.textContent = `${label}hat verlassen`;
+    }
     if (d && !el.classList.contains('is-done')) {
       el.classList.add('is-done');
       el.closest('.duel-side:not(.duel-side--team)')?.classList.add('is-done');

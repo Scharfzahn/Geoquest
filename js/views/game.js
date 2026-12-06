@@ -849,6 +849,7 @@ class GameView {
   async autoAdvance() {
     const key = this.key;
     for (let i = 0; i < 5 && !this.dead && this.key === key; i++) {
+      if (this.st.game.status !== 'playing') return; // z. B. ein Team hat inzwischen aufgegeben
       const ok = await this.nextRound(null, { quiet: i < 4 });
       if (ok || this.key !== key) return;
       await sleep(1500);
