@@ -120,7 +120,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 - [x] Schulplaner: Partner-Anmeldung (Branch `claude/geoquest-anmeldung`)
 - [x] Supabase: Schema, RLS, Spiellogik (getestet), Edge Function `schulplaner-login`
 - [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`)
-- [ ] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
+- [x] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
 - [ ] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop)
 - [ ] Frontend 4: Lobby/Party in Echtzeit, Rangliste
 - [ ] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation)
@@ -165,3 +165,34 @@ Komponenten-CSS (alle in `css/components.css`, Demo in `#/styleguide`): `.btn` (
 `.score-bar`, `.hp-bar` (+ `.duel-hud`), `.badge`, `.mult-badge[data-level=1–4]`, `.spinner`, `.pin-loader`.
 Alle Animationen respektieren `prefers-reduced-motion` (Countdown-Leisten laufen weiter, Spinner pulsieren statt zu drehen).
 Beim Testen mit Playwright: Server auf `127.0.0.1:8080`, keine Konsolenfehler, Mobil-Layout 360–390 px ohne seitliches Scrollen.
+
+## Frontend – Stand nach Schritt 2 (Login, Startseite, Profil)
+
+- `js/auth.js` – **zentraler Auth-Zustand**: `getAuth()` → `{ status: 'loading'|'out'|'in', user, profile, notice }`,
+  `authReady()`, `isSignedIn()`, `signInWithTwitch()`, `signInWithSchulplaner()`, `signOut()`, `refreshProfile()`, `retryProfile()`.
+  Das Dokument feuert `geoquest:auth`, **nur wenn sich ändert, wer angemeldet ist** (kein Event bei Token-Erneuerung).
+  `initAuth()` läuft in `main.js` **vor** dem Router: liest und entfernt synchron `#sp=…&state=…`, `#sp_abbruch=1`, `?error=…`
+  (`history.replaceState`), wartet auf die PKCE-Sitzung (`getSession`), ruft `ensure_profile` auf. Twitch-Konto nicht auf der
+  Allowlist (Fehlercode `42501`) → `signOut()` + `notice.kind = 'denied'` („Dein Twitch-Konto ist noch nicht freigeschaltet …“).
+  Netzfehler → `notice.retry` (Login-Seite zeigt „Erneut versuchen“). `redirectTo` / `zurueck` = `origin + pathname` (ohne Hash/Query).
+  Die gewünschte Route (`#/lobby/CODE` einer Einladung) wird vor dem Weg zu Twitch/Schulplaner in `sessionStorage`
+  (`geoquest:next`) gemerkt und nach dem Login wiederhergestellt. Schulplaner-Nonce: `sessionStorage['geoquest:sp-state']`.
+- `js/api.js` – `rpc(name, args)` wirft `ApiError` mit deutscher Meldung (Datenbank-Regeln sind schon deutsch: Code `P0001`/`28000`/`42501`;
+  Netzfehler und Technisches werden ersetzt). **Alle weiteren RPC-Aufrufe darüber machen** (`create_game`, `join_game`, …).
+- **Router** (`js/router.js`): Routen haben `auth: true` (geschützt) bzw. `guestOnly`. Geschützt + abgemeldet ⇒ Login-Ansicht unter
+  derselben Adresse; nach dem Login wird dieselbe Route neu gezeigt (Router lauscht auf `geoquest:auth`). Neue Routen: `#/anmelden`
+  (Login), `#/profil`. Spiel-/Lobby-Routen sind geschützt. `#/styleguide` bleibt öffentlich. Router wartet beim Start auf `authReady()`.
+- `js/views/login.js` (zwei große Knöpfe, Hinweiskasten `.notice`), `home.js` (Begrüßung, drei Modus-Karten → Dialog mit Rundenzahl,
+  Zeitlimit-Regler 0–600 s [0 = keins], Schalter Bewegen/Zoomen/Drehen; „Raum beitreten“ mit `.code-input`), `profile.js`
+  (Avatar, Name **nur Anzeige**, Statistik aus `profiles`-Spalten mit Hochzählen, Abmelden).
+  Einstellungen pro Modus werden in `localStorage` (`geoquest:settings:<modus>`) gemerkt. Duell sendet kein `rounds`.
+- **Anzeigename ändern geht (noch) nicht**: Das Schema hat keine Schreib-Policy/RPC für `profiles`. Wer das will: neue Migration mit
+  RPC `update_profile(p_display_name)` (+ Datei in `supabase/migrations/` **und** MCP `apply_migration`). Schulplaner-Namen werden bei jedem Login überschrieben.
+- `js/ui/header-user.js` – Kopfzeile (`#header-user`: Button „Anmelden“ bzw. Avatar + Name → `#/profil`) und Menüpunkte mit `data-auth="in|out"`
+  (Profil, Abmelden, Anmelden). `js/ui/dialog.js`: `openDialog(...)` gibt jetzt ein Promise mit `.el` und `.close(value)` zurück;
+  `actions: []` blendet die Knopfleiste aus (für Formulare mit eigenen Knöpfen).
+- `css/pages.css` – `.header-user`, `.notice` (`--info`), `.login`, `.welcome`, `.mode-card`, `.join`, `.profile-head`, `.stats`/`.stat`.
+- Getestet mit Playwright (Supabase und Schulplaner gemockt): Twitch-Rückweg, Ablehnung, Netzfehler, Schulplaner (Erfolg, Abbruch,
+  falscher/fehlender `state`, Funktion lehnt ab), Spiel erstellen (Party/Duell/Solo), Beitreten (Fehler/Erfolg), Profil, Abmelden;
+  Desktop, 360/390 px ohne seitliches Scrollen, `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen das echte
+  Supabase/Twitch/Schulplaner getestet (braucht Noahs Zugangsdaten, siehe „Was Noah noch selbst tun muss“).

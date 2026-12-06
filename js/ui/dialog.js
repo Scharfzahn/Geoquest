@@ -11,6 +11,8 @@ let counter = 0;
  * Dialog öffnen. Gibt ein Promise mit dem `value` des gedrückten Buttons zurück
  * (null, wenn per Esc, Schließen-Knopf oder Klick daneben geschlossen).
  * body: HTML (html`…`) oder Text. actions: [{ label, value, variant: 'primary'|'success'|'secondary'|'ghost'|'danger' }]
+ * (leer lassen, wenn der Inhalt eigene Knöpfe mitbringt, z. B. ein Formular).
+ * Das Promise hat zusätzlich `.el` (das <dialog>) und `.close(value)` zum Schließen von außen.
  */
 export function openDialog({ title, body = '', actions = [{ label: 'OK', value: true, variant: 'primary' }], dismissible = true } = {}) {
   const id = `dlg-${++counter}`;
@@ -20,14 +22,15 @@ export function openDialog({ title, body = '', actions = [{ label: 'OK', value: 
         ${dismissible ? html`<button type="button" class="btn btn--ghost btn--icon btn--sm btn--round dialog__close" data-close aria-label="Schließen">${icon('close', { cls: 'icon--sm' })}</button>` : ''}
         <h2 class="dialog__title" id="${id}-t">${title}</h2>
         <div class="dialog__body" id="${id}-b">${body}</div>
-        <div class="dialog__actions">
+        ${actions.length ? html`<div class="dialog__actions">
           ${actions.map((a, i) => html`<button type="button" class="btn btn--${a.variant ?? 'primary'}" data-i="${i}">${a.label}</button>`)}
-        </div>
+        </div>` : ''}
       </div>
     </dialog>`);
   document.body.appendChild(node);
 
-  return new Promise((resolve) => {
+  let closeFn = () => {};
+  const promise = new Promise((resolve) => {
     let result = null;
     let closing = false;
     const finish = () => {
@@ -49,9 +52,13 @@ export function openDialog({ title, body = '', actions = [{ label: 'OK', value: 
       }
     });
     node.addEventListener('cancel', (e) => { e.preventDefault(); if (dismissible) finish(); });
+    closeFn = (value = null) => { result = value; finish(); };
     node.showModal();
-    node.querySelector('.dialog__actions .btn:last-child')?.focus({ preventScroll: true });
+    (node.querySelector('[autofocus]') ?? node.querySelector('.dialog__actions .btn:last-child'))?.focus({ preventScroll: true });
   });
+  promise.el = node;
+  promise.close = (value) => closeFn(value);
+  return promise;
 }
 
 /** Bestätigen/Abbrechen. Gibt true/false zurück. */

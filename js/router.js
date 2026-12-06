@@ -1,6 +1,10 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Geoquest – Hash-Routing: #/ · #/lobby/CODE · #/spiel/CODE · #/styleguide
+// Geoquest – Hash-Routing: #/ · #/anmelden · #/profil · #/lobby/CODE · #/spiel/CODE · #/styleguide
+//
+// Geschützte Routen (auth: true) zeigen Nicht-Angemeldeten die Login-Seite (die Adresse bleibt stehen,
+// nach dem Login wird dieselbe Route gezeigt). `guestOnly`-Routen schicken Angemeldete zur Startseite.
+// Der Router wartet beim Start auf authReady() und zeigt bei jedem Wechsel der angemeldeten Person neu.
 //
 // WICHTIG für den Login (Frontend 2): Hashes, die NICHT mit „#/“ beginnen, sind keine Routen,
 // z. B. die Rückkehr vom Schulplaner (#sp=…&state=…, #sp_abbruch=1) oder OAuth-Fehler (#error=…).
@@ -12,13 +16,17 @@
 //   export const chrome = 'default' | 'game';   // optional: 'game' blendet Kopf-/Fußzeile aus
 //   export function mount(root, ctx) { … return () => aufräumen(); }   // ctx = { params, path }
 
+import { authReady, getAuth } from './auth.js';
 
 const CODE = '([A-Za-z0-9]{6})';
+const loadLogin = () => import('./views/login.js');
 
 const ROUTES = [
-  { re: /^\/$/, load: () => import('./views/home.js') },
-  { re: new RegExp(`^/lobby/${CODE}$`), params: ['code'], load: () => import('./views/lobby.js') },
-  { re: new RegExp(`^/spiel/${CODE}$`), params: ['code'], load: () => import('./views/game.js') },
+  { re: /^\/$/, auth: true, load: () => import('./views/home.js') },
+  { re: /^\/anmelden$/, guestOnly: true, load: loadLogin },
+  { re: /^\/profil$/, auth: true, load: () => import('./views/profile.js') },
+  { re: new RegExp(`^/lobby/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/lobby.js') },
+  { re: new RegExp(`^/spiel/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/game.js') },
   { re: /^\/styleguide$/, load: () => import('./views/styleguide.js') },
 ];
 
@@ -56,23 +64,35 @@ function match(path) {
 
 async function resolve() {
   const path = currentPath();
-  if (path === null) {
-    if (started) return; // keine Route (z. B. #sp=…): aktuelle Ansicht behalten
-    return show('/', { load: () => import('./views/home.js') }, {});
-  }
-  const m = match(path);
-  if (m) return show(path, m.route, m.params);
-  return show(path, { load: () => import('./views/notfound.js') }, {});
+  if (path === null && started) return; // keine Route (z. B. #sp=…): aktuelle Ansicht behalten
+
+  // Erst wissen, wer da ist (Twitch-Rückweg, Sitzung, Profil) – dabei Lade-Anzeige.
+  const my = ++token;
+  const loaderTimer = showLoaderSoon(my);
+  await authReady();
+  clearTimeout(loaderTimer);
+  if (my !== token) return;
+
+  const p = path ?? '/';
+  const m = match(p);
+  let route = m ? m.route : { load: () => import('./views/notfound.js') };
+  const params = m ? m.params : {};
+  const signedIn = getAuth().status === 'in';
+  if (route.guestOnly && signedIn) { navigate('/'); return; }
+  if (route.auth && !signedIn) route = { load: loadLogin };
+  return show(p, route, params, my);
 }
 
-async function show(path, route, params) {
-  const my = ++token;
-  started = true;
-
+function showLoaderSoon(my) {
   // Lade-Anzeige nur, wenn es merklich dauert
-  const loaderTimer = setTimeout(() => {
+  return setTimeout(() => {
     if (my === token) root().innerHTML = '<div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-pin"/></svg></span><span class="pin-loader__shadow"></span></div><span>Lade …</span></div>';
   }, 180);
+}
+
+async function show(path, route, params, my) {
+  started = true;
+  const loaderTimer = showLoaderSoon(my);
 
   let view;
   try {
@@ -105,6 +125,8 @@ async function show(path, route, params) {
 
 export function startRouter() {
   window.addEventListener('hashchange', resolve);
+  // Wechselt die angemeldete Person (Login/Logout), die aktuelle Adresse neu auswerten.
+  document.addEventListener('geoquest:auth', () => { if (started) resolve(); });
   return resolve();
 }
 

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
   <link rel="stylesheet" href="css/styleguide.css">
 </head>
 <body>
@@ -29,7 +30,7 @@
       <div class="app-header__inner">
         <a class="logo" href="#/" aria-label="Geoquest – zur Startseite"><img src="img/logo.svg" alt="" width="187" height="40"></a>
         <span class="app-header__spacer"></span>
-        <!-- Frontend 2: Anmelde-Knopf bzw. Profil-Avatar -->
+        <!-- Anmelde-Knopf bzw. Avatar + Name (js/ui/header-user.js) -->
         <div class="app-header__slot" id="header-user"></div>
         <div class="menu-wrap">
           <button class="btn btn--ghost btn--icon btn--round" id="menu-button" type="button" aria-label="Menü" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
@@ -37,8 +38,11 @@
           </button>
           <nav class="menu" id="menu" aria-label="Hauptmenü" hidden>
             <a class="menu__item" href="#/" data-route="/"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-flag"/></svg>Startseite</a>
+            <a class="menu__item" href="#/profil" data-route="/profil" data-auth="in" hidden><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-user"/></svg>Profil</a>
             <a class="menu__item" href="#/styleguide" data-route="/styleguide"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-compass"/></svg>Design-System</a>
             <div class="menu__sep" role="separator"></div>
+            <a class="menu__item" href="#/anmelden" data-route="/anmelden" data-auth="out"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-user"/></svg>Anmelden</a>
+            <button class="menu__item" type="button" data-logout data-auth="in" hidden><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-logout"/></svg>Abmelden</button>
             <a class="menu__item" href="https://github.com/Scharfzahn/Geoquest" data-repo-link target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="img/icons.svg#i-external"/></svg>Quellcode</a>
           </nav>
         </div>

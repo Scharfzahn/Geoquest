@@ -1,0 +1,122 @@
+/* Copyright (C) 2026 CraftCode Studios */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Geoquest – Seiten: Kopfzeile (Nutzer), Hinweise, Login, Startseite, Profil */
+
+/* ───────── Kopfzeile: angemeldeter Nutzer ───────── */
+.header-user {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  max-width: 260px;
+  padding: 4px 16px 4px 4px;
+  border-radius: var(--r-pill);
+  color: var(--text);
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+  transition: background-color var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.header-user:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+.header-user:active { transform: scale(0.97); }
+.header-user .avatar { box-shadow: 0 0 0 2px var(--yellow-400); }
+.header-user__name {
+  font-weight: 800;
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .header-user { padding: 3px; }
+  .header-user__name { display: none; }
+}
+
+/* ───────── Hinweis-Kasten (Fehler/Info auf Seiten) ───────── */
+.notice {
+  --notice-color: var(--red-400);
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--notice-color);
+  box-shadow: inset 4px 0 0 var(--notice-color);
+  text-align: left;
+  animation: notice-in 0.4s var(--ease-spring);
+}
+.notice--info { --notice-color: var(--blue-400); }
+.notice__icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--notice-color); color: var(--text-on-light); }
+.notice__text { flex: 1; min-width: 0; font-weight: 600; line-height: 1.45; }
+.notice__title { display: block; font-weight: 900; font-style: italic; margin-bottom: 2px; }
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ───────── Login ───────── */
+.login { padding: clamp(var(--s-5), 5vw, var(--s-7)); text-align: center; }
+.login__head { display: grid; justify-items: center; gap: var(--s-3); }
+.login__mark { width: 84px; height: 84px; animation: login-mark 0.7s var(--ease-spring) both; }
+.login__hint { font-size: 0.875rem; color: var(--text-dim); }
+@keyframes login-mark {
+  from { opacity: 0; transform: translateY(-14px) scale(0.6) rotate(-12deg); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ───────── Startseite ───────── */
+.welcome { display: flex; align-items: center; gap: var(--s-5); }
+.welcome .avatar { animation: pop 0.6s var(--ease-spring) both; }
+.welcome__text { min-width: 0; display: grid; gap: var(--s-2); }
+.welcome__name { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .welcome { flex-direction: column; text-align: center; }
+}
+
+.mode-card { text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; display: block; }
+.mode-card__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: var(--s-4);
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--yellow-400);
+}
+.mode-card__go .icon { transition: transform var(--t-med) var(--ease-spring); }
+.mode-card:hover .mode-card__go .icon { transform: translateX(5px); }
+
+.dialog__mode { display: inline-flex; align-items: center; gap: 0.5em; }
+
+.join { display: grid; gap: var(--s-5); grid-template-columns: 1fr minmax(300px, 420px); align-items: center; }
+.join__text { display: flex; gap: var(--s-4); align-items: center; }
+.join__text .card__icon { margin: 0; flex: none; }
+.join__form { display: grid; gap: var(--s-3); }
+.join .field__label { color: rgba(255, 255, 255, 0.85); }
+@media (max-width: 860px) {
+  .join { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .join .code-input { font-size: 1.35rem; letter-spacing: 0.3em; padding-left: 1em; }
+}
+
+/* ───────── Profil ───────── */
+.profile-head { display: flex; align-items: center; gap: var(--s-5); }
+.profile-head .avatar { animation: pop 0.6s var(--ease-spring) both; }
+.profile-head__text { min-width: 0; display: grid; gap: var(--s-2); justify-items: start; }
+.profile-head__name { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .profile-head { flex-direction: column; text-align: center; }
+  .profile-head__text { justify-items: center; }
+}
+
+.stats { display: grid; gap: var(--s-3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat { display: grid; gap: 4px; position: relative; padding-right: var(--s-6); }
+.stat__icon { position: absolute; top: var(--s-4); right: var(--s-4); color: var(--purple-300); opacity: 0.8; }
+.stat__value { font-size: 1.6rem; font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1.1; }
+@media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
