@@ -12,7 +12,7 @@ export const CONFIG = Object.freeze({
 
   // Google Maps JavaScript API (Street View + Karte). TODO(Noah): Key eintragen und in der
   // Google Cloud Console per HTTP-Referrer auf die Pages-Adresse beschränken.
-  googleMapsKey: '',
+  googleMapsKey: 'AIzaSyDkyZKdOydGost0Zjy04UYRWlDxIkGYoJk',
 
   // Schulplaner (zweiter Login-Weg): Adresse des Raspberry-Pi-Servers.
   schulplanerUrl: 'https://schulplaner.cyou',
