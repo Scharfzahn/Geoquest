@@ -122,7 +122,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 - [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`)
 - [x] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
 - [x] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop), Endabrechnung, Solo komplett spielbar
-- [ ] Frontend 4: Lobby/Party in Echtzeit, Rangliste
+- [x] Frontend 4: Lobby/Party in Echtzeit, Rangliste, Podium (Stand: siehe unten)
 - [ ] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation)
 - [ ] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff
 
@@ -241,3 +241,27 @@ Verhalten / Entscheidungen:
   Zeitablauf ohne Tipp (0 Punkte) bei 3 s Serverversatz, alle Einschränkungskombinationen (Zurücksetzen von Blick/Position/Zoom), Kompass/Zurück zum Start, Party (Warten → Auflösung per Realtime → Liste → nächste Runde, Nicht-Host),
   Fehler beim Tippen (Toast, Knopf frei), unbekannter Raum, beendetes Spiel, kein Key (Spiel + Lobby), abgelehnter Key; Desktop 1280×800, Mobil 360/375/390 px (kein seitliches Scrollen),
   `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen die echte Google-Maps-API und das echte Supabase getestet (braucht Noahs Key, siehe „Was Noah noch selbst tun muss“, Punkt 4).
+
+## Frontend – Stand nach Schritt 4 (Lobby, Party, Rangliste)
+
+- `js/views/lobby.js` (Klasse `LobbyView`): Wer `#/lobby/CODE` öffnet und nicht im Raum ist, tritt per `join_game` bei (Fehler wie „Der Raum ist voll.“ als Meldungs-Karte).
+  Raum-Code groß (`.code-display`), „Code kopieren“ / „Einladungslink kopieren“ (`js/ui/clipboard.js`, Link = `origin + pathname + #/lobby/CODE`), Spielerliste live
+  (`subscribeGame` + zur Sicherheit alle 6 s Abfrage; Toasts bei Beitritt/Verlassen/Host-Wechsel), Einstellungen sichtbar, Host: „Ändern“ (Dialog → `update_settings`),
+  „Starten“ (Ortssuche `findLocation()` → `start_game`; Duell erst bei genau 2 Spielern, Party ab 1), andere: „Warten auf {Host} …“, „Raum verlassen“ (`leave_game`).
+  Solo: keine Spielerliste/Kopier-Knöpfe. Status `playing`/`finished` → Weiterleitung auf `#/spiel/CODE`.
+- `js/settings-form.js` – gemeinsame Einstellungsfelder (`settingsFields`, `bindSettingsFields`, `readSettings`, `normalizeSettings`, `fmtTimeLimit`, `MODE_NAME`); `home.js` und Lobby benutzen sie.
+- `js/game-state.js`: `subscribeGame` lauscht zusätzlich **ungefiltert auf DELETE von `game_players`** (gefilterte DELETE-Ereignisse liefert Supabase nicht) und prüft `old.game_id` selbst.
+- Spielansicht (Party): `js/game/players-strip.js` – Spielerleiste unter der Kopfzeile mit Avataren und Haken (`guessed_round >= round_no`), Label „x von y haben geraten“ bzw. „Warten auf n Spieler …“;
+  der Host sieht nach eigenem Tipp „Runde beenden“ (`finish_round` mit `p_force: true`, nach Bestätigung) – nötig, wenn jemand weg ist und es kein Zeitlimit gibt.
+  Ergebnis: **Rangliste nach der Runde** (Platz, ▲/▼ gegenüber der Vorrunde, Distanz, +Punkte, Gesamt zählt hoch). Host-Wechsel mitten im Spiel: Toast, „{Name} startet gleich die nächste Runde …“,
+  neuer Host sucht den nächsten Ort vorab.
+- `js/game/final.js`: Endabrechnung mit **Podium** (Platz 1–3, Stufen wachsen), „Weitere Plätze“, **Punkte-Verlauf** (SVG-Liniendiagramm, beste 6 + du, feste Farbpalette, auf dem Handy schmalere Fassung)
+  und **Tabelle „Punkte je Runde“** (seitlich scrollbar, Name sticky). Solo bleibt wie vorher (Balken + Rundenleiste).
+- **Neue Migration** `20261206000003_party_host_handover.sql` (**per MCP auf das Projekt angewendet**): `leave_game` in einem laufenden **Party**-Spiel gibt die Host-Rolle an den nächsten Mitspieler (nach `joined_at`);
+  der Gehende bleibt in `game_players` (Stand bleibt, kommt über die Adresse zurück). Der Client ruft `leave_game` beim Verlassen nur auf, wenn Party-Host (oder Duell).
+  Bekannte Grenze: Wer wegbleibt, blockiert die Runde bis zum Zeitlimit bzw. bis der Host „Runde beenden“ drückt.
+- Kleinigkeiten: Icon `link` im Sprite; das „!“ im Icon `alert` nimmt die Farbe aus `--alert-mark` (im `.notice__icon` rot); Bugfix Rate-Karte auf schmalen Fenstern mit Maus (Hover-Größen überschrieben das Bottom-Sheet).
+- Getestet mit Playwright (Supabase-Mock mit nachgebauter Server-Logik, Google-Maps-Mock; Skripte nicht im Repo): Lobby mit 3 Spielern (Beitritt per Link, Kopieren, Einstellungen ändern + Fehler-Toast, Verlassen, Host-Wechsel,
+  Duell voll/1 Spieler, Solo), kompletter Party-Ablauf mit 3 Runden (Haken, „Runde beenden“, Rangliste mit Pfeilen, Host verlässt Spiel, Zeitlimit, Podium/Diagramm/Tabelle), ohne Echtzeit (Abfrage),
+  Desktop 1280×800, Mobil 360/375 px ohne seitliches Scrollen, `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen echtes Supabase/Google getestet.
+

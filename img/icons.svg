@@ -110,6 +110,10 @@
   <symbol id="i-close" viewBox="0 0 24 24">
     <path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
   </symbol>
+  <!-- Link (Einladungslink) -->
+  <symbol id="i-link" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400l-1.200 1.200M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400l1.200-1.200"/>
+  </symbol>
   <symbol id="i-external" viewBox="0 0 24 24">
     <path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M13.500 4.500H19.500V10.500M19 5l-8 8M17 14v4.500A1.500 1.500 0 0 1 15.500 20h-10A1.500 1.500 0 0 1 4 18.500v-10A1.500 1.500 0 0 1 5.500 7H10"/>
   </symbol>
@@ -120,8 +124,8 @@
   </symbol>
   <symbol id="i-alert" viewBox="0 0 24 24">
     <path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3.600L21.200 19.600H2.800z"/>
-    <path fill="none" stroke="#1d1d52" stroke-width="2.200" stroke-linecap="round" d="M12 9.800v4.400"/>
-    <circle cx="12" cy="17" r="1.200" fill="#1d1d52"/>
+    <path fill="none" style="stroke:var(--alert-mark,#1d1d52)" stroke-width="2.200" stroke-linecap="round" d="M12 9.800v4.400"/>
+    <circle cx="12" cy="17" r="1.200" style="fill:var(--alert-mark,#1d1d52)"/>
   </symbol>
   <!-- Twitch (Glyphe; Pfad aus Simple Icons, CC0; Marke gehört Twitch Interactive) -->
   <symbol id="i-twitch" viewBox="0 0 24 24">

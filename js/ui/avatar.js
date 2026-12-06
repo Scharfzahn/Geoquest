@@ -5,7 +5,7 @@
 import { html, raw, esc } from './dom.js';
 import { icon } from './icons.js';
 
-function hue(name) {
+export function hue(name) {
   let h = 0;
   for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360;
   return h;

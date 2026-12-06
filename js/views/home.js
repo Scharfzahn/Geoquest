@@ -10,6 +10,7 @@ import { openDialog } from '../ui/dialog.js';
 import { navigate } from '../router.js';
 import { rpc } from '../api.js';
 import { getAuth } from '../auth.js';
+import { DEFAULTS, normalizeSettings, settingsFields, bindSettingsFields, readSettings } from '../settings-form.js';
 
 export const title = 'Startseite';
 
@@ -18,54 +19,29 @@ const MODES = {
     name: 'Solo', icon: 'pin', tone: '',
     text: 'Allein auf Weltreise: deine Runden, deine Punkte, dein Tempo.',
     detail: 'Du spielst allein. Nach dem Spiel siehst du deine Gesamtpunktzahl.',
-    defaults: { rounds: 5, time_limit_s: 0 },
   },
   party: {
     name: 'Party', icon: 'group', tone: 'card__icon--yellow',
     text: 'Mit Freunden im selben Raum – wer liegt am nächsten dran?',
     detail: 'Bis zu 20 Mitspieler treten mit einem Raum-Code bei. Wer die meisten Punkte sammelt, gewinnt.',
-    defaults: { rounds: 5, time_limit_s: 120 },
   },
   duel: {
     name: 'Duell', icon: 'swords', tone: 'card__icon--green',
     text: 'Eins gegen eins. Wer schlechter rät, verliert Lebenspunkte.',
     detail: 'Zwei Spieler, je 6.000 Lebenspunkte. Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis jemand bei 0 steht.',
-    defaults: { rounds: 0, time_limit_s: 180 },
   },
 };
 
 const STORE = (mode) => `geoquest:settings:${mode}`;
 
 function loadSettings(mode) {
-  const base = MODES[mode].defaults;
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE(mode)) ?? '{}');
-    return {
-      rounds: Number.isFinite(saved.rounds) && mode !== 'duel' ? Math.min(20, Math.max(1, saved.rounds)) : base.rounds,
-      time_limit_s: Number.isFinite(saved.time_limit_s) ? Math.min(600, Math.max(0, saved.time_limit_s)) : base.time_limit_s,
-      moving: saved.moving !== false,
-      zooming: saved.zooming !== false,
-      rotating: saved.rotating !== false,
-    };
-  } catch { return { ...base, moving: true, zooming: true, rotating: true }; }
+    return normalizeSettings(mode, JSON.parse(localStorage.getItem(STORE(mode)) ?? '{}'));
+  } catch { return normalizeSettings(mode, DEFAULTS[mode]); }
 }
 
 function saveSettings(mode, s) {
   try { localStorage.setItem(STORE(mode), JSON.stringify(s)); } catch { /* privater Modus o. Ä. */ }
-}
-
-/** 0 → „Kein Zeitlimit“, 90 → „1:30 Min“, 30 → „30 Sek“ */
-export function fmtTimeLimit(sec) {
-  if (!sec) return 'Kein Zeitlimit';
-  if (sec < 60) return `${sec} Sek`;
-  const m = Math.floor(sec / 60), r = sec % 60;
-  return r ? `${m}:${String(r).padStart(2, '0')} Min` : `${m} Min`;
-}
-
-const setPct = (range) => range.style.setProperty('--pct', ((range.value - range.min) / (range.max - range.min)) * 100 + '%');
-
-function switchRow(name, label, checked, hint) {
-  return html`<label class="switch"><input type="checkbox" role="switch" name="${name}" ${checked ? 'checked' : ''}><span class="switch__track"></span><span>${label}${hint ? html` <span class="field__hint">${hint}</span>` : ''}</span></label>`;
 }
 
 function settingsForm(mode, s) {
@@ -73,21 +49,7 @@ function settingsForm(mode, s) {
   return html`
     <form class="stack" id="mode-form" novalidate style="--gap:var(--s-5)">
       <p>${m.detail}</p>
-      ${mode !== 'duel' ? html`
-        <div class="field">
-          <label class="field__label" for="set-rounds">Runden: <span id="set-rounds-v" class="num">${s.rounds}</span></label>
-          <input class="range" id="set-rounds" name="rounds" type="range" min="1" max="20" step="1" value="${s.rounds}">
-        </div>` : html`<div class="field"><span class="field__label">Runden</span><span class="field__hint">Unbegrenzt – bis ein Spieler keine Lebenspunkte mehr hat.</span></div>`}
-      <div class="field">
-        <label class="field__label" for="set-time">Zeitlimit pro Runde: <span id="set-time-v" class="num">${fmtTimeLimit(s.time_limit_s)}</span></label>
-        <input class="range" id="set-time" name="time_limit_s" type="range" min="0" max="600" step="10" value="${s.time_limit_s}">
-      </div>
-      <fieldset class="stack stack--sm" style="border:0;padding:0;margin:0;--gap:var(--s-3)">
-        <legend class="field__label" style="margin-bottom:var(--s-3)">Das ist erlaubt</legend>
-        ${switchRow('moving', 'Bewegen', s.moving)}
-        ${switchRow('zooming', 'Zoomen', s.zooming)}
-        ${switchRow('rotating', 'Drehen', s.rotating)}
-      </fieldset>
+      ${settingsFields(mode, s)}
       <div class="dialog__actions" style="margin-top:0">
         <button type="button" class="btn btn--ghost" data-close>Abbrechen</button>
         <button type="submit" class="btn btn--success" id="mode-submit">${icon('play')} Raum erstellen</button>
@@ -104,25 +66,11 @@ async function openModeDialog(mode) {
     actions: [],
   });
   const form = $('#mode-form', dlg.el);
-  const rounds = $('#set-rounds', dlg.el);
-  const time = $('#set-time', dlg.el);
-  const sync = () => {
-    if (rounds) { $('#set-rounds-v', dlg.el).textContent = rounds.value; setPct(rounds); }
-    $('#set-time-v', dlg.el).textContent = fmtTimeLimit(Number(time.value));
-    setPct(time);
-  };
-  rounds?.addEventListener('input', sync);
-  time.addEventListener('input', sync);
-  sync();
+  bindSettingsFields(form);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(form);
-    const settings = {
-      time_limit_s: Number(fd.get('time_limit_s')),
-      moving: fd.has('moving'), zooming: fd.has('zooming'), rotating: fd.has('rotating'),
-    };
-    if (mode !== 'duel') settings.rounds = Number(fd.get('rounds'));
+    const settings = readSettings(form, mode);
     const btn = $('#mode-submit', dlg.el);
     btn.classList.add('is-loading');
     try {

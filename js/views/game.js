@@ -7,7 +7,7 @@
 //   → Spiel beendet (Endabrechnung). Gespielt wird mit games / game_players / rounds / guesses (nur lesen)
 //   und den RPCs submit_guess, finish_round, advance_round.
 
-import { html, render, $, fmtNum, raw } from '../ui/dom.js';
+import { html, render, $, $$, fmtNum, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { avatar } from '../ui/avatar.js';
 import { toast } from '../ui/toast.js';
@@ -26,6 +26,7 @@ import { createGuessMap } from '../game/guess-map.js';
 import { createResultMap } from '../game/result-map.js';
 import { hudMarkup, fmtClock } from '../game/hud.js';
 import { finalMarkup, animateFinal } from '../game/final.js';
+import { stripMarkup, updateStrip } from '../game/players-strip.js';
 
 export const title = 'Spiel';
 export const chrome = 'game';
@@ -133,6 +134,7 @@ class GameView {
   render() {
     const { game } = this.st;
     if (game.status === 'lobby') { navigate(`/lobby/${this.code}`); return; }
+    this.noticeHostChange();
     const round = currentRound(this.st);
     if (!round) return this.showMessage({ icon: 'alert', title: 'Runde nicht gefunden', text: 'Das Spiel hat noch keine Runde.', retry: true });
 
@@ -149,6 +151,18 @@ class GameView {
     else if (key.startsWith('result')) this.buildResult(token);
     else this.buildRound(token);
   }
+
+  /** Wechselt der Host mitten im Spiel (der alte hat es verlassen), kurz Bescheid geben. */
+  noticeHostChange() {
+    const { game, players } = this.st;
+    if (this.hostId && this.hostId !== game.host_id && game.mode !== 'solo') {
+      if (game.host_id === this.me) toast.info('Du bist jetzt der Host und startest die nächsten Runden.', { title: 'Host-Wechsel' });
+      else toast.info(`${players.find((p) => p.user_id === game.host_id)?.name ?? 'Jemand'} ist jetzt der Host.`, { title: 'Host-Wechsel' });
+    }
+    this.hostId = game.host_id;
+  }
+
+  get hostName() { return this.st.players.find((p) => p.user_id === this.st.game.host_id)?.name ?? 'Der Host'; }
 
   update() {
     if (this.key.startsWith('round')) this.updateRound();
@@ -219,18 +233,24 @@ class GameView {
     const btn = $('#btn-exit', this.root);
     if (!btn) return;
     const onClick = async () => {
-      const duel = this.st.game.mode === 'duel' && this.st.game.status === 'playing';
+      const { game, players } = this.st;
+      const duel = game.mode === 'duel' && game.status === 'playing';
+      // Party: Verlässt der Host das Spiel, geht die Rolle an den nächsten Mitspieler (macht der Server)
+      const handover = game.mode === 'party' && game.status === 'playing' && game.host_id === this.me && players.length > 1;
+      const nextHost = handover ? players.find((p) => p.user_id !== this.me)?.name : '';
       const ok = await confirmDialog({
         title: duel ? 'Aufgeben?' : 'Spiel verlassen?',
         message: duel
           ? 'Wenn du aufgibst, zählt das als Niederlage.'
-          : 'Dein bisheriger Stand bleibt gespeichert. Über die Adresse dieses Spiels kommst du zurück.',
+          : handover
+            ? `Du bist der Host. Wenn du gehst, startet ${nextHost} die nächsten Runden. Dein Stand bleibt gespeichert, über die Adresse kommst du zurück.`
+            : 'Dein bisheriger Stand bleibt gespeichert. Über die Adresse dieses Spiels kommst du zurück.',
         confirmLabel: duel ? 'Aufgeben' : 'Verlassen',
         cancelLabel: 'Weiterspielen',
         danger: duel,
       });
       if (!ok) return;
-      if (duel) {
+      if (duel || handover) {
         try { await rpc('leave_game', { p_game_id: this.st.game.id }); }
         catch (err) { toast.error(err.message); return; }
       }
@@ -266,6 +286,7 @@ class GameView {
         <div class="game__pano" id="pano" role="region" aria-label="Street-View-Bild"></div>
         <div class="game__loading" id="pano-loading" role="status"><div class="spinner spinner--lg"></div><span>Ort wird geladen …</span></div>
         ${hudMarkup({ roundNo: round.round_no, total, score: this.myTotal(), current: round.round_no, doneUpTo: round.round_no - 1, pts: pointsByRound(this.st, this.me), timer: timed })}
+        ${stripMarkup(this.st, round, this.me)}
         <div class="game__tools">
           <button class="game__tool" type="button" id="btn-compass" aria-label="Nach Norden ausrichten" title="Nach Norden ausrichten">
             <span class="game__needle" id="needle">${icon('compass-dial')}</span>
@@ -285,8 +306,10 @@ class GameView {
         </aside>
       </div>`);
     this.bindExit();
+    this.bindForce();
     this.banner(total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`);
     this.startTimer();
+    this.updateStrip();
 
     let maps;
     try {
@@ -383,6 +406,7 @@ class GameView {
       this.submitted = true;
       this.guessMap.lock();
       $('#guess', this.root).dataset.open = 'false';
+      this.updateStrip();
     } catch (err) {
       toast.error(err.message, { title: 'Tipp nicht möglich' });
       submit.classList.remove('is-loading');
@@ -398,17 +422,55 @@ class GameView {
   /** Stand der laufenden Runde in die Anzeige übernehmen (neue Daten, kein Neuaufbau). */
   updateRound() {
     const round = currentRound(this.st);
-    if (!round || !this.guessMap) return;
+    if (!round) return;
     const mine = guessOf(this.st, round.id, this.me);
     const played = this.st.players.find((p) => p.user_id === this.me);
     if ((mine || played?.guessed_round >= round.round_no) && !this.submitted) {
       this.submitted = true; // z. B. Seite neu geladen, nachdem schon getippt wurde
-      this.guessMap.lock();
+      this.guessMap?.lock();
     }
+    this.updateStrip();
+    if (!this.guessMap) return;
     const score = $('#hud-score', this.root);
     if (score) score.textContent = fmtNum(this.myTotal());
     this.tickTimer();
     this.refreshSubmit();
+  }
+
+  /** Spielerleiste (Haken je Spieler) und – für den Host – „Runde beenden“, wenn andere trödeln. */
+  updateStrip() {
+    const round = currentRound(this.st);
+    if (!round || round.finished_at) return;
+    const iGuessed = !!this.submitted || this.timedOut || !!guessOf(this.st, round.id, this.me);
+    const res = updateStrip(this.root, this.st, round, this.me, { iGuessed });
+    const force = $('#btn-force', this.root);
+    if (force && res) force.hidden = !(this.st.game.host_id === this.me && iGuessed && res.done < res.total);
+  }
+
+  bindForce() {
+    const btn = $('#btn-force', this.root);
+    if (!btn) return;
+    const onClick = async () => {
+      const round = currentRound(this.st);
+      if (!round || round.finished_at) return;
+      const ok = await confirmDialog({
+        title: 'Runde jetzt beenden?',
+        message: 'Wer noch nicht geraten hat, bekommt für diese Runde 0 Punkte.',
+        confirmLabel: 'Runde beenden', cancelLabel: 'Weiter warten', danger: true,
+      });
+      if (!ok) return;
+      btn.classList.add('is-loading');
+      try {
+        await rpc('finish_round', { p_round_id: round.id, p_force: true });
+        await this.reload();
+      } catch (err) {
+        toast.error(err.message, { title: 'Runde nicht beendet' });
+      } finally {
+        btn.classList.remove('is-loading');
+      }
+    };
+    btn.addEventListener('click', onClick);
+    this.parts.push(() => btn.removeEventListener('click', onClick));
   }
 
   // ───────────────────────── Timer ─────────────────────────
@@ -440,6 +502,7 @@ class GameView {
   /** Zeit um: Pin sperren, Server bitten, die Runde aufzulösen (jeder Mitspieler darf das). */
   async timeUp(round) {
     this.timedOut = true;
+    this.updateStrip();
     const mine = guessOf(this.st, round.id, this.me);
     if (!mine && !this.submitted) {
       if (AUTO_SUBMIT_PIN_ON_TIMEOUT && this.guessMap?.pin) {
@@ -480,9 +543,7 @@ class GameView {
     const others = this.st.players
       .filter((p) => p.user_id !== this.me)
       .map((p) => ({ p, g: guessOf(this.st, round.id, p.user_id) }));
-    const rows = [
-      ...(this.st.players.length > 1 ? this.st.players.map((p) => ({ p, g: guessOf(this.st, round.id, p.user_id) })) : []),
-    ].sort((a, b) => (b.g?.score ?? 0) - (a.g?.score ?? 0));
+    const rows = this.standings(round);
 
     const headline = !hadGuess
       ? html`<span class="muted">Kein Tipp abgegeben</span>`
@@ -505,16 +566,20 @@ class GameView {
             <div class="score-bar__meta"><span>${hadGuess ? 'Diese Runde' : 'Keine Punkte'}</span><span>Gesamt <strong class="num" id="result-total">${fmtNum(myTotal - roundScore)}</strong></span></div>
           </div>
           ${rows.length ? html`
-            <ol class="result__list" aria-label="Alle Tipps dieser Runde">
-              ${rows.map(({ p, g }, i) => html`
-                <li class="result__row ${p.user_id === this.me ? 'is-me' : ''}">
-                  <span class="result__rank num">${i + 1}</span>
-                  ${avatar({ name: p.name, url: p.avatar, size: 'sm' })}
-                  <span class="result__name">${p.name}</span>
-                  <span class="result__dist num">${g && g.lat != null ? fmtDistance(g.distance_m) : 'kein Tipp'}</span>
-                  <span class="result__pts num">+${fmtNum(g?.score ?? 0)}</span>
-                </li>`)}
-            </ol>` : ''}
+            <div class="stack stack--sm" style="--gap:6px">
+              <div class="result__list-head"><span>Rangliste nach Runde ${round.round_no}</span><span>Gesamt</span></div>
+              <ol class="result__list" aria-label="Rangliste und alle Tipps dieser Runde">
+                ${rows.map(({ p, g, rank, move, before, total: tot }) => html`
+                  <li class="result__row ${p.user_id === this.me ? 'is-me' : ''}">
+                    <span class="result__rank num">${rank}${move ? html`<em class="result__move ${move > 0 ? 'is-up' : 'is-down'}" aria-label="${move > 0 ? `${move} Plätze gutgemacht` : `${-move} Plätze verloren`}">${move > 0 ? '▲' : '▼'}${Math.abs(move)}</em>` : ''}</span>
+                    ${avatar({ name: p.name, url: p.avatar, size: 'sm' })}
+                    <span class="result__name">${p.name}</span>
+                    <span class="result__dist num">${g && g.lat != null ? fmtDistance(g.distance_m) : 'kein Tipp'}</span>
+                    <span class="result__pts num">+${fmtNum(g?.score ?? 0)}</span>
+                    <span class="result__total num" data-from="${before}" data-to="${tot}">${fmtNum(before)}</span>
+                  </li>`)}
+              </ol>
+            </div>` : ''}
           <div class="result__actions" id="result-actions"></div>
         </section>
       </div>`);
@@ -553,6 +618,23 @@ class GameView {
     this.scoreAnimation(roundScore, myTotal);
   }
 
+  /** Rangliste nach dieser Runde (Party/Duell): Platz, Plätze gewonnen/verloren gegenüber vorher, Punkte vorher/nachher. */
+  standings(round) {
+    if (this.st.players.length < 2) return [];
+    const byTotal = (key) => (a, b) => b[key] - a[key] || (a.p.joined_at < b.p.joined_at ? -1 : 1);
+    const rows = this.st.players.map((p) => {
+      const g = guessOf(this.st, round.id, p.user_id);
+      return { p, g, total: p.total_score, before: p.total_score - (g?.score ?? 0) };
+    });
+    const prev = new Map([...rows].sort(byTotal('before')).map((r, i) => [r.p.user_id, i + 1]));
+    return [...rows].sort(byTotal('total')).map((r, i) => ({
+      ...r,
+      rank: i + 1,
+      // Die erste Runde hat kein „vorher“ – dort gibt es keine Pfeile
+      move: round.round_no > 1 ? prev.get(r.p.user_id) - (i + 1) : 0,
+    }));
+  }
+
   async scoreAnimation(roundScore, myTotal) {
     const bar = $('#score-bar', this.root);
     if (!bar) return;
@@ -561,6 +643,8 @@ class GameView {
     if (total) countUp(total, myTotal, { from: myTotal - roundScore, duration: 600 });
     const hud = $('#hud-score', this.root);
     if (hud) countUp(hud, myTotal, { from: myTotal - roundScore, duration: 600 });
+    // Rangliste: alle Gesamtpunkte zählen von „vorher“ auf „nachher“
+    $$('.result__total', this.root).forEach((el) => countUp(el, Number(el.dataset.to), { from: Number(el.dataset.from), duration: 900 }));
   }
 
   /** Darf diese Person die nächste Runde starten? Party/Solo: Host; Duell: jeder. */
@@ -585,7 +669,7 @@ class GameView {
     let wait = 0;
     if (!finished && game.mode === 'duel') wait = Math.max(0, Date.parse(round.finished_at) + DUEL_NEXT_DELAY_MS - serverNow());
 
-    let state = finished ? 'final' : advancer ? (wait > 0 ? 'duel-wait' : 'next') : 'host';
+    let state = finished ? 'final' : advancer ? (wait > 0 ? 'duel-wait' : 'next') : `host:${game.host_id}`;
     if (box.dataset.state !== state) {
       box.dataset.state = state;
       if (state === 'final') {
@@ -593,8 +677,10 @@ class GameView {
       } else if (state === 'next' || state === 'duel-wait') {
         render(box, html`<button class="btn btn--success btn--lg" type="button" data-act="next" ${raw(state === 'duel-wait' ? 'disabled' : '')}>${icon('play')} <span>Nächste Runde</span></button>`);
       } else {
-        render(box, html`<p class="result__waiting"><span class="spinner spinner--sm"></span> Der Host startet gleich die nächste Runde …</p>`);
+        render(box, html`<p class="result__waiting"><span class="spinner spinner--sm"></span> ${game.mode === 'duel' ? 'Gleich geht es weiter …' : `${this.hostName} startet gleich die nächste Runde …`}</p>`);
       }
+      // Wer (z. B. nach einem Host-Wechsel) jetzt weiterschalten darf, sucht den nächsten Ort schon vorab
+      if (state === 'next' || state === 'duel-wait') this.prefetchNext();
       const act = box.querySelector('[data-act]');
       if (act?.dataset.act === 'final') act.addEventListener('click', () => { this.showFinal = true; this.render(); });
       if (act?.dataset.act === 'next') act.addEventListener('click', () => this.nextRound(act));

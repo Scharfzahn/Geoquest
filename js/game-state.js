@@ -49,6 +49,12 @@ export function subscribeGame(gameId, onChange, onStatus = () => {}) {
   for (const [table, filter] of tables) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, fire);
   }
+  // Beim Löschen (z. B. jemand verlässt die Lobby) liefert Supabase keine gefilterten Ereignisse – also ohne Filter lauschen
+  // und selbst prüfen, ob es unser Spiel betrifft.
+  channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'game_players' }, (payload) => {
+    const gid = payload?.old?.game_id;
+    if (!gid || gid === gameId) fire();
+  });
   channel.subscribe((status) => onStatus(status === 'SUBSCRIBED'));
   return () => { clearTimeout(timer); sb.removeChannel(channel); };
 }
