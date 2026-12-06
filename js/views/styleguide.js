@@ -199,7 +199,7 @@ function view() {
       </div>`),
       block('Gruppe & Spieler', html`<div class="sg-row">
         <span class="avatar-group">${['Mia', 'Ben', 'Lea', 'Tom', 'Finn'].map((n) => avatar({ name: n }))}</span>
-        <span class="player">${avatar({ name: 'Mia Meier', ring: 'yellow', status: 'host' })}<span><span class="player__name">Mia Meier</span><br><span class="player__meta">Gastgeberin · 12.480 Punkte</span></span></span>
+        <span class="player">${avatar({ name: 'Mia Meier', ring: 'yellow', status: 'host' })}<span><span class="player__name">Mia Meier</span><br><span class="player__meta">Host · 12.480 Punkte</span></span></span>
       </div>`))}
 
     ${section('fortschritt', 'Fortschrittsbalken', 'Für Füllstände, Warten und den Countdown nach dem ersten Tipp.',
@@ -263,7 +263,7 @@ function view() {
     ${section('badges', 'Badges & Multiplikator', null,
       block('Badges', html`<div class="sg-row">
         <span class="badge">Neutral</span><span class="badge badge--purple">${icon('group', { cls: 'icon--sm' })} 4 Spieler</span>
-        <span class="badge badge--yellow">${icon('crown', { cls: 'icon--sm' })} Gastgeber</span>
+        <span class="badge badge--yellow">${icon('crown', { cls: 'icon--sm' })} Host</span>
         <span class="badge badge--green">${icon('check', { cls: 'icon--sm' })} Bereit</span>
         <span class="badge badge--red">${icon('clock', { cls: 'icon--sm' })} Zeit abgelaufen</span>
       </div>`),

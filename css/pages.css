@@ -112,7 +112,7 @@
 .join { display: grid; gap: var(--s-5); grid-template-columns: 1fr minmax(300px, 420px); align-items: center; }
 .join__text { display: flex; gap: var(--s-4); align-items: center; }
 .join__text .card__icon { margin: 0; flex: none; }
-.join__form { display: grid; gap: var(--s-3); }
+.join__form { display: grid; gap: var(--s-3); scroll-margin-bottom: 16px; }
 .join .field__label { color: rgba(255, 255, 255, 0.85); }
 @media (max-width: 860px) {
   .join { grid-template-columns: minmax(0, 1fr); }

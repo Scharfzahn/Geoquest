@@ -8,6 +8,7 @@
 
 import { html, render, $, fmtNum } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { loaderHtml, messageCard } from '../ui/status.js';
 import { avatar } from '../ui/avatar.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
@@ -32,7 +33,7 @@ export function mount(root, { params }) {
 }
 
 /** Einladungslink: Adresse dieser Seite (ohne Hash/Query) + #/lobby/CODE. */
-export const inviteLink = (code) => `${location.origin}${location.pathname}#/lobby/${code}`;
+export const inviteLink = (code) => `${location.origin}${location.pathname.replace(/index\.html$/, '')}#/lobby/${code}`;
 
 class LobbyView {
   constructor(root, code) {
@@ -97,7 +98,7 @@ class LobbyView {
 
   /** Solo: Lade-Anzeige, Ort suchen, Spiel starten. Gibt true zurück, wenn es losging. */
   async autoStartSolo() {
-    render(this.root, html`<div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin">${icon('pin')}</span><span class="pin-loader__shadow"></span></div><span>Dein Ort wird gesucht …</span></div>`);
+    render(this.root, loaderHtml('Dein Ort wird gesucht …'));
     try {
       const loc = await findLocation();
       if (this.dead) return true;
@@ -147,24 +148,13 @@ class LobbyView {
   // ───────────────────────── Meldungen ─────────────────────────
 
   showLoader() {
-    render(this.root, html`<div class="loader" role="status"><div class="pin-loader"><span class="pin-loader__pin">${icon('pin')}</span><span class="pin-loader__shadow"></span></div><span>Lade Raum …</span></div>`);
+    render(this.root, loaderHtml('Lade Raum …'));
   }
 
   showMessage({ icon: ic = 'info', title: t, text, retry = false }) {
     this.built = false;
-    render(this.root, html`
-      <div class="container container--narrow page">
-        <div class="card stack text-center" style="justify-items:center">
-          <span class="card__icon card__icon--yellow">${icon(ic, { cls: 'icon--lg' })}</span>
-          <h1 class="h2">${t}</h1>
-          <p class="muted">${text}</p>
-          <div class="cluster cluster--center">
-            ${retry ? html`<button class="btn btn--secondary" type="button" id="lobby-retry">${icon('return')} Erneut versuchen</button>` : ''}
-            <a class="btn btn--ghost" href="#/">${icon('flag')} Zur Startseite</a>
-          </div>
-        </div>
-      </div>`);
-    $('#lobby-retry', this.root)?.addEventListener('click', () => this.start());
+    render(this.root, html`<div class="container container--narrow page">${messageCard({ icon: ic, title: t, text, retry })}</div>`);
+    $('[data-act="retry"]', this.root)?.addEventListener('click', () => this.start());
   }
 
   // ───────────────────────── Aufbau ─────────────────────────

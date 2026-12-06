@@ -1,0 +1,20 @@
+{
+  "name": "Geoquest",
+  "short_name": "Geoquest",
+  "description": "Das Entdecker-Spiel für dich und deine Freunde: Lass dich irgendwo auf der Erde absetzen und rate, wo du bist.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a24",
+  "theme_color": "#14143c",
+  "categories": ["games", "education"],
+  "icons": [
+    { "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

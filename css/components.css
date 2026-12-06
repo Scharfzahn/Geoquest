@@ -459,7 +459,7 @@
 .toast-region {
   position: fixed;
   z-index: var(--z-toast);
-  top: calc(var(--header-h) + 12px);
+  top: calc(var(--header-h) + 12px + env(safe-area-inset-top));
   left: 50%;
   translate: -50% 0;
   display: grid;
@@ -996,3 +996,21 @@
   from { transform: scale(1.2); opacity: 0.6; }
   to   { transform: scale(0.6); opacity: 0.25; }
 }
+
+/* ───────── Touch-Bedienung: Ziele mindestens 44 × 44 px ───────── */
+@media (pointer: coarse) {
+  .btn--sm { min-height: 44px; }
+  .btn--icon.btn--sm { width: 44px; }
+  .switch { min-height: 44px; }
+  .segmented span { min-height: 44px; }
+  .header-user { min-height: 44px; min-width: 44px; justify-content: center; }
+  .game__tool--sm { width: 44px; height: 44px; }
+}
+
+/* ───────── Meldungs-Karte (js/ui/status.js) ───────── */
+.message-card { width: min(520px, 100%); margin-inline: auto; align-items: center; text-align: center; }
+.message-card .card__icon { margin: 0; }
+
+/* In der Spielansicht liegen oben HUD, Spielerleiste und Duell-Kopf – Hinweise erscheinen dort unten,
+   über den Knöpfen „Karte“/„Raten“ */
+body[data-chrome="game"] .toast-region { top: auto; bottom: calc(100px + env(safe-area-inset-bottom)); }

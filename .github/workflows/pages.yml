@@ -1,0 +1,64 @@
+# Copyright (C) 2026 CraftCode Studios
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Geoquest – Veröffentlichung auf GitHub Pages.
+# Kein Build: Die statischen Dateien werden in einen Ordner kopiert und unverändert veröffentlicht.
+# Nicht veröffentlicht werden supabase/ (Datenbank, Edge Function), .github/, CLAUDE.md und alles andere,
+# was nicht unten in der Liste steht.
+#
+# Einmalig im Repository einstellen: Settings → Pages → Build and deployment → Source: „GitHub Actions“.
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # „Run workflow“ im Reiter Actions (z. B. zum Testen von einem anderen Branch)
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Immer nur eine Veröffentlichung gleichzeitig; eine laufende wird nicht abgebrochen.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Seite zusammenstellen
+        run: |
+          set -euo pipefail
+          mkdir _site
+          cp -r index.html manifest.webmanifest css js fonts img vendor LICENSE NOTICE.md THIRD_PARTY.md _site/
+          # Hash-Routing (#/…) braucht keine 404-Weiterleitung. Falsche Pfade (z. B. /Geoquest/lobby/ABC123)
+          # landen auf 404.html, die zur Startseite weiterleitet.
+          cp 404.html _site/
+          # Kein Jekyll: Dateien werden genau so ausgeliefert, wie sie sind.
+          touch _site/.nojekyll
+          # Sicherheitsnetz: keine Supabase-Dateien und keine Test-/Hilfsdateien veröffentlichen
+          find _site \( -name '*.sql' -o -name '*.ts' -o -name '*.test.*' -o -name '*.spec.*' -o -name '.DS_Store' \) -print -delete
+          test ! -e _site/supabase
+          ls -la _site
+
+      - name: Pages einrichten
+        uses: actions/configure-pages@v5
+
+      - name: Seite hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

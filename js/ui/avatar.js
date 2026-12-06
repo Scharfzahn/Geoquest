@@ -27,7 +27,7 @@ export function avatar({ name = '', url = '', size = 'md', ring = '', status = '
   const cls = ['avatar', size !== 'md' && `avatar--${size}`, ring && `avatar--${ring === 'yellow' ? 'ring' : ring}`]
     .filter(Boolean).join(' ');
   const badge = status === 'host'
-    ? html`<span class="avatar__badge avatar__badge--host" title="Gastgeber">${icon('crown', { cls: 'icon--sm' })}</span>`
+    ? html`<span class="avatar__badge avatar__badge--host" title="Host">${icon('crown', { cls: 'icon--sm' })}</span>`
     : status
       ? html`<span class="avatar__badge ${status === 'offline' ? 'avatar__badge--off' : ''}" title="${status === 'offline' ? 'Offline' : 'Online'}"></span>`
       : '';

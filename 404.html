@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  Copyright (C) 2026 CraftCode Studios
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Geoquest – 404-Seite für GitHub Pages. Die App nutzt Hash-Routing (#/lobby/CODE), deshalb kommen
+  echte Pfade normalerweise nicht vor. Tippt jemand z. B. …/Geoquest/lobby/ABC123 ein, geht es zur
+  passenden Hash-Adresse, sonst zur Startseite. Relative Pfade funktionieren hier nicht (die Seite wird
+  unter der falschen Adresse ausgeliefert), deshalb ist alles eingebettet.
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14143c">
+  <title>Seite nicht gefunden · Geoquest</title>
+  <script>
+    (function () {
+      // Projektseite auf github.io: erster Pfadteil ist der Repo-Name (/Geoquest/), sonst Wurzel.
+      var parts = location.pathname.split('/').filter(Boolean);
+      var onPages = /\.github\.io$/i.test(location.hostname) && parts.length > 0;
+      var base = onPages ? '/' + parts.shift() + '/' : '/';
+      var rest = parts.join('/');
+      var m = /^(lobby|spiel)\/([A-Za-z0-9]{6})$/i.exec(rest);
+      var hash = m ? '#/' + m[1].toLowerCase() + '/' + m[2].toUpperCase()
+        : /^(profil|anmelden|styleguide)$/i.test(rest) ? '#/' + rest.toLowerCase() : '#/';
+      location.replace(base + hash);
+    })();
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14143c; color: #fff;
+           font: 500 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 16px; }
+    a { color: #fed843; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Seite nicht gefunden</h1>
+    <p>Du wirst zur Startseite von Geoquest weitergeleitet. Falls nicht: <a href="/">zur Startseite</a>.</p>
+  </main>
+</body>
+</html>

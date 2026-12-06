@@ -98,8 +98,8 @@ function joinSection() {
       <form class="join__form" id="join-form" novalidate>
         <div class="field" id="join-field">
           <label class="field__label" for="join-code">Raum-Code</label>
-          <input class="input code-input" id="join-code" type="text" inputmode="text" placeholder="ABC123"
-                 autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="join-err">
+          <input class="input code-input" id="join-code" type="text" inputmode="text" placeholder="ABC123" maxlength="6"
+                 autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="join-err">
           <span class="field__error" id="join-err" role="alert" hidden></span>
         </div>
         <button class="btn btn--success btn--lg" type="submit" id="join-submit" disabled>${icon('check')} Beitreten</button>
@@ -154,6 +154,15 @@ export function mount(root) {
     err.innerHTML = '';
     if (msg) err.append(document.createTextNode(msg));
   };
+  // Handy: Geht die Bildschirmtastatur auf, das Feld samt „Beitreten“-Knopf sichtbar halten
+  const keepVisible = () => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    const form = $('#join-form', root);
+    const run = () => form?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', run, { once: true });
+    setTimeout(run, 350);
+  };
+  code.addEventListener('focus', keepVisible);
   code.addEventListener('input', () => {
     code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     submit.disabled = code.value.length !== 6;

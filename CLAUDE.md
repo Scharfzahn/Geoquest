@@ -104,16 +104,27 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 
 ## Was Noah noch selbst tun muss (nichts davon im Chat teilen)
 
-1. **Twitch:** App auf dev.twitch.tv anlegen; Client-ID/Secret im Supabase-Dashboard unter Authentication →
-   Providers → Twitch eintragen. Redirect-URL ist `https://wthwrvdvamqlpwsrxrkj.supabase.co/auth/v1/callback`.
-   Authentication → URL Configuration: Site URL = Pages-Adresse, `http://localhost:8080` als weitere Redirect-URL.
-2. **Allowlist:** `insert into allowed_twitch_ids (twitch_id, note) values ('12345678', 'Noah');` (SQL-Editor).
-3. **Schulplaner-Schlüssel:** Schulplaner-Branch mergen, `update.sh`, in den Einstellungen „Geoquest“ einschalten,
-   Schlüssel kopieren → Supabase → Edge Functions → Secrets: `SCHULPLANER_KEY` (und optional `ALLOWED_ORIGINS`,
-   Standard `https://scharfzahn.github.io`; localhost ist immer erlaubt).
-4. **Google-API-Key:** Maps JavaScript API aktivieren (Abrechnung nötig), Key auf die Pages-Domain beschränken
-   (HTTP-Referrer), in `js/config.js` eintragen.
-5. Optional: Authentication → Sign In / Providers → „Confirm email“ aktiv lassen (Standard).
+Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreibung wie der Repo-Name).
+
+1. **GitHub Pages** (siehe „Deployment“ unten): Branch `main` anlegen (aus `claude/laughing-gates-hfuile`) und als
+   Standard-Branch setzen; Settings → Pages → Build and deployment → Source: **„GitHub Actions“**. Das Repo ist privat:
+   Pages für private Repos gibt es nur mit bezahltem Plan (Pro/Team), sonst Repo öffentlich machen (es stehen keine
+   Geheimnisse im Repo).
+2. **Twitch:** App auf dev.twitch.tv anlegen (OAuth Redirect URL `https://wthwrvdvamqlpwsrxrkj.supabase.co/auth/v1/callback`);
+   Client-ID/Secret im Supabase-Dashboard unter Authentication → Sign In / Providers → Twitch eintragen.
+3. **Supabase-Adressen:** Authentication → URL Configuration: **Site URL** = `https://scharfzahn.github.io/Geoquest/`;
+   **Redirect URLs**: `https://scharfzahn.github.io/Geoquest/**` und `http://localhost:8080/**`. (Der Code schickt
+   `redirectTo = origin + pathname` ohne `index.html`, also genau die Pages-Adresse.)
+4. **Allowlist:** `insert into allowed_twitch_ids (twitch_id, note) values ('12345678', 'Noah');` (SQL-Editor).
+5. **Schulplaner:** Schulplaner-Branch `claude/geoquest-anmeldung` mergen, `update.sh`, in den Einstellungen „Geoquest“
+   einschalten, Rückkehr-Adresse (`zurueck`) **`https://scharfzahn.github.io/Geoquest/`** prüfen (Standard), Schlüssel kopieren →
+   Supabase → Edge Functions → Secrets: `SCHULPLANER_KEY` (optional `ALLOWED_ORIGINS`, Standard `https://scharfzahn.github.io`
+   – passt zur Pages-Adresse, weil der Origin keinen Pfad hat; localhost ist immer erlaubt).
+6. **Google-API-Key:** Maps JavaScript API aktivieren (Abrechnung nötig), Key anlegen, Application restrictions →
+   Websites: **`https://scharfzahn.github.io/*`** und `http://localhost:8080/*` (Browser schicken an Google oft nur den
+   Origin ohne Pfad, deshalb nicht auf `/Geoquest/*` verengen); API restrictions → nur „Maps JavaScript API“.
+   Der Key steht seit Commit 5bff59a in `js/config.js` (`googleMapsKey`) – nur noch die Referrer-Liste wie oben prüfen.
+7. Optional: Authentication → Sign In / Providers → „Confirm email“ aktiv lassen (Standard).
 
 ## Stand / Fahrplan
 
@@ -124,7 +135,7 @@ Duell 180, Solo 0), `moving`, `zooming`, `rotating` (Bewegen/Zoomen/Drehen erlau
 - [x] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop), Endabrechnung, Solo komplett spielbar
 - [x] Frontend 4: Lobby/Party in Echtzeit, Rangliste, Podium (Stand: siehe unten)
 - [x] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation, Endbildschirm, Revanche)
-- [ ] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff
+- [x] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff (Stand: siehe „Stand nach Schritt 6“)
 
 ## Frontend-Konventionen (geplant)
 
@@ -142,7 +153,7 @@ Dateien (alles ohne Build, `python3 -m http.server 8080` im Repo-Ordner genügt 
 - `index.html` – Rahmen: Kopfzeile (Logo, `#header-user` = freier Platz für Login/Profil, Menü), `<main id="main">` mit
   `<div id="view">`, Fußzeile mit „Quellcode“-Link (AGPL §13, Adresse aus `js/config.js`).
 - `css/tokens.css` (Schrift, Farben, Abstände, Bewegung) · `base.css` · `layout.css` · `components.css` · `styleguide.css`.
-- `js/config.js` – Supabase-URL/Key, **`googleMapsKey` (leer, Noah trägt ihn ein)**, `schulplanerUrl`, `repoUrl`.
+- `js/config.js` – Supabase-URL/Key, **`googleMapsKey` (eingetragen, per Referrer beschränkt)**, `schulplanerUrl`, `repoUrl`.
 - `js/supabase.js` – exportiert `sb` (Client aus lokalem `vendor/supabase.js`, PKCE-Flow, damit OAuth mit `?code=` statt
   `#access_token` zurückkommt und das Hash-Routing nicht stört).
 - `js/router.js` – Routen `#/`, `#/lobby/CODE`, `#/spiel/CODE`, `#/styleguide`, sonst 404. **Hashes ohne führendes `#/`
@@ -232,10 +243,10 @@ Verhalten / Entscheidungen:
   Party: Liste aller Tipps der Runde (erst nach Auflösung lesbar). „Nächste Runde“ nur für den Host (Duell: jeder, erst 4 s nach Auflösung); der nächste Ort wird **schon beim Anzeigen des Ergebnisses vorab gesucht**.
   Alle anderen sehen „Der Host startet gleich die nächste Runde …“ (Realtime/Polling holt die neue Runde).
 - **Layout:** Desktop: Rate-Karte unten rechts (300 px, wächst bei Hover auf ~580 px, Knopf „größer“ → 820 px), unten bleibt Platz für Googles Quellenangaben; Ergebnis-Karte schwebt unten Mitte.
-  Handy (≤ 720 px): Rate-Karte = Bottom-Sheet („Karte“/„Zuklappen“ + „Raten“ schweben darüber/unten rechts); Ergebnis-Karte als Sheet, die Karte endet **darüber**, damit das Google-Logo sichtbar bleibt.
+  Handy: siehe „Stand nach Schritt 6“ (Bottom-Sheet im Hochformat, Seiten-Sheet im Querformat).
   Google-Logo/Quellenangaben werden nirgends überdeckt oder ausgeblendet (Standard-Anzeige der API).
 - **Realtime:** Kanal pro Spiel; steht er nicht (`onStatus(false)`), fragt die Ansicht alle 5 s selbst nach.
-- **Hinweis:** Duell siehe „Stand nach Schritt 5“. Mit Tastatur lässt sich nicht tippen (Google-Karte ohne Tastaturkürzel) – ggf. später ergänzen.
+- **Hinweis:** Duell siehe „Stand nach Schritt 5“. Tastaturbedienung der Rate-Karte: siehe „Stand nach Schritt 6“.
 - **Getestet** mit Playwright (Supabase-Mock mit nachgebauter Server-Logik + Google-Maps-Mock, die Testskripte liegen nicht im Repo): Solo-Komplettspiel (Lobby → 3 Runden → Endabrechnung, Punkte = Datenbank),
   Zeitablauf ohne Tipp (0 Punkte) bei 3 s Serverversatz, alle Einschränkungskombinationen (Zurücksetzen von Blick/Position/Zoom), Kompass/Zurück zum Start, Party (Warten → Auflösung per Realtime → Liste → nächste Runde, Nicht-Host),
   Fehler beim Tippen (Toast, Knopf frei), unbekannter Raum, beendetes Spiel, kein Key (Spiel + Lobby), abgelehnter Key; Desktop 1280×800, Mobil 360/375/390 px (kein seitliches Scrollen),
@@ -304,3 +315,62 @@ Verhalten / Entscheidungen:
   Unentschieden → ×1,5 ab Runde 3 → K.o. → Sieg/Niederlage → Revanche (gleiche Einstellungen, Link kopiert); Zeitablauf ohne Tipp (0 Punkte, „kein Tipp“) mit 2,5 s Uhrversatz,
   Neuladen mitten im Ergebnis, Aufgeben (beide Seiten, Toast, `winner_id`), Fehler-Toasts (Tipp, Revanche); Desktop 1280×800, Mobil 360/375 px ohne seitliches Scrollen,
   `prefers-reduced-motion`, keine Konsolenfehler. **Noch nicht** gegen echtes Supabase/Google getestet.
+
+
+## Deployment (GitHub Pages)
+
+- Workflow **`.github/workflows/pages.yml`**: bei Push auf **`main`** (und von Hand: Actions → Pages → Run workflow) werden
+  `index.html`, `404.html`, `manifest.webmanifest`, `css/`, `js/`, `fonts/`, `img/`, `vendor/`, `LICENSE`, `NOTICE.md`,
+  `THIRD_PARTY.md` nach `_site/` kopiert, `.nojekyll` angelegt und per `actions/upload-pages-artifact@v3` +
+  `actions/deploy-pages@v4` veröffentlicht. **Kein Build.** Nicht veröffentlicht: `supabase/`, `.github/`, `CLAUDE.md`,
+  `README.md` und alles, was nicht in der Liste steht (zusätzlich löscht ein Sicherheitsnetz `*.sql`/`*.ts`).
+  Neue Dateien im Wurzelordner, die online gebraucht werden, **in die `cp`-Zeile des Workflows aufnehmen**.
+- Geprüft mit actionlint (inkl. shellcheck) und yamllint; der Kopierschritt wurde lokal nachgestellt.
+- **Hash-Routing** braucht keine 404-Tricks. `404.html` fängt nur echte Pfade ab (z. B. `…/Geoquest/lobby/ABC123` →
+  `…/Geoquest/#/lobby/ABC123`, sonst Startseite); alles darin ist eingebettet, weil GitHub sie unter der falschen Adresse ausliefert.
+- **Branch:** Es gibt (noch) keinen `main`. Standard-Branch ist `claude/laughing-gates-hfuile`. Noah legt `main` an (GitHub →
+  Branches → New branch, Quelle `claude/laughing-gates-hfuile`) und setzt ihn als Default. Die Umgebung `github-pages` lässt
+  standardmäßig nur den Default-Branch deployen; sonst unter Settings → Environments → github-pages → Deployment branches `main` erlauben.
+  Danach: Arbeits-Branch nach `main` mergen = veröffentlichen.
+- **Repo-Einstellung:** Settings → Pages → Source: „GitHub Actions“. Privates Repo: braucht bezahlten Plan, sonst öffentlich machen.
+
+## Frontend – Stand nach Schritt 6 (Deployment, README, Mobil-Layout, Feinschliff)
+
+- **README.md** (Deutsch): Spielidee, Screenshot-Platzhalter, Modi/Regeln (Punkte-Formel, Duell-HP/Multiplikator), Bedienung,
+  Technik, lokal starten, Einrichtung (Migrationen, Edge Function, Twitch, URLs, Allowlist, Schulplaner, Google-Key, Pages),
+  Lizenz/Name+Logo nicht mitlizenziert/kein Bezug zu GeoGuessr, Drittlizenzen.
+- **Meta/Manifest:** `index.html` hat description, theme-color, color-scheme, Open Graph + Twitter-Card (Bild `img/og-image.png`
+  1200×630, nur eigenes Logo, absolute Pages-Adresse), `manifest.webmanifest` (start_url/scope `./`, standalone), Icons
+  `img/icon-192.png`, `img/icon-512.png` (auch maskable), `img/apple-touch-icon.png` – alle aus `img/favicon.svg` gerendert.
+- **Mobil-Layout** (`css/game.css`): Medienabfragen `SHEET_MQ = (max-width: 720px)` (Hochformat) und
+  `SIDE_MQ = (orientation: landscape) and (max-height: 520px)` (Handy quer; steht in CSS **und** oben in `views/game.js`).
+  - Hochformat: Rate-Karte als Bottom-Sheet (`--sheet: min(62dvh, 480px)`); die Knöpfe „Karte/Zuklappen“ + „Raten“ bleiben unten
+    (offen: volle Breite im Sheet-Fuß), die Karte endet darüber; das Street-View-Bild endet über dem offenen Sheet
+    (`.game--play:has(.guess-map[data-open="true"]) .game__pano`), damit kein Google-Logo verdeckt ist.
+  - Querformat: Rate-Karte als Seiten-Sheet rechts unter dem HUD (`--side: min(56vw, 540px)`), Knöpfe im Sheet-Fuß; Ergebnis als Spalte links
+    (`--result-w`), Karte rechts daneben; Duell-Kopf oben mittig (Runde) bzw. über der Karte (Ergebnis); HUD-Mitte wird mit
+    `visibility: hidden` (nicht `display: none`, sonst rutscht die rechte HUD-Seite in die Mitte) ausgeblendet.
+  - Ergebnis-Karte: Googles Zoom-Knöpfe unten rechts (`RIGHT_BOTTOM`), oben rechts liegt „Spiel verlassen“.
+  - Desktop-Rate-Karte unten fast eckig (`--r-sm`), damit Googles Quellenangaben in der Ecke nicht abgeschnitten werden.
+  - iOS-Safe-Areas: Kopfzeile (Höhe + `padding-top`), Seitenränder (`--gutter-l/-r` in `.app`), Fußzeile, Toasts, Spiel-HUD, Sheets.
+    `100dvh` für Body/App/Sheets. Touch-Ziele ≥ 44 px unter `@media (pointer: coarse)` (`.btn--sm`, Schalter, Segmente, Kopfzeilen-Avatar,
+    `.logo`). Code-Eingabe: `enterkeyhint="go"`, `maxlength`, bei Tastatur-Öffnung wird das Formular sichtbar gescrollt.
+  - Toasts in der Spielansicht unten (über den Knöpfen) statt oben; beim Spielstart werden Info-Toasts der Lobby geschlossen (`toast.clearInfo()`).
+- **Barrierefreiheit:** Rate-Karte per Tastatur (`js/game/guess-map.js`): fokussierbar (`role="application"` + Anleitung im
+  `aria-label`; bringt Google ein eigenes fokussierbares Element mit, wird unseres `tabindex=-1`), Pfeiltasten (Umschalt = weiter),
+  `+`/`−`, Enter/Leertaste setzt den Pin in die Mitte (gelbes Fadenkreuz `.guess-map__cross`, nur bei Tastaturbedienung),
+  Live-Region `#gm-live` („Pin gesetzt …“), Escape klappt Sheet/große Karte zu. Fokus: Ergebnis-Überschrift bekommt den Fokus,
+  Tastaturnutzer landen in jeder neuen Runde auf der Karte, Endabrechnung fokussiert die Überschrift. `confirmDialog({ danger: true })`
+  fokussiert „Abbrechen“ (Aktion `autofocus`). `--text-dim` auf `#a0a0d4` (≥ 4,5:1 auch auf `--bg-card-hi`).
+- **Einheitlich:** `js/ui/status.js` – `loaderHtml(text)` und `messageCard({ icon, title, text, retry, home, actions })` für Router,
+  Lobby und Spielansicht (vorher drei Varianten). Begriffe: „Tipp“/„getippt“ (nicht „geraten“), „Runde“, „Host“ (nicht „Gastgeber“).
+- **Bugfix:** Nach dem Tipp bzw. Zeitablauf klappt das Sheet zu **und** der Knopf heißt wieder „Karte“ (`this.setGuessOpen`).
+  `redirectTo`/`zurueck` und Einladungslink ohne `index.html`.
+- **Getestet** mit Playwright (Supabase-Mock mit nachgebauter Server-Logik, Google-Maps-Mock mit „Google“-Logo/Quellenangaben, die
+  automatisch auf Verdeckung geprüft werden; Skripte nicht im Repo): alle Seiten (Login, Startseite, Dialog, Lobby, Profil, Styleguide, 404)
+  und ein Solo-Spiel in 1280×800, 360×740, 430×932, 740×360, 932×430 und 375×667 mit `prefers-reduced-motion`; Party mit 3 Spielern
+  (Hochformat/Querformat/Desktop gleichzeitig) bis zum Podium; Duell Querformat gegen 360 px inkl. Countdown, Treffer, Aufgeben, Endbildschirm;
+  Tastatur (Tab-Reihenfolge, Pin per Enter, Fokus), Escape im Sheet; GitHub-Pages-Nachbau unter `/Geoquest/` (Unterpfad, 404-Weiterleitung,
+  Manifest/Icons/og:image erreichbar, `supabase/`/`CLAUDE.md` nicht ausgeliefert). Kein seitliches Scrollen, Touch-Ziele ≥ 44 px, keine
+  Konsolenfehler/-warnungen. **Noch nicht** gegen echtes Supabase/Google/Twitch/Schulplaner getestet (braucht Noahs Einstellungen oben).
+

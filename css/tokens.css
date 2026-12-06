@@ -83,7 +83,7 @@
   /* Text */
   --text: #ffffff;
   --text-muted: #bcbce6;
-  --text-dim: #8e8ec4;
+  --text-dim: #a0a0d4; /* ≥ 4,5:1 auch auf --bg-card-hi (WCAG AA) */
   --text-on-light: #14143c;
 
   /* Form */
