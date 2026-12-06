@@ -35,14 +35,14 @@ export function mount(root) {
           <img class="login__mark" src="img/logo-mark.svg" alt="" width="84" height="84">
           <span class="eyebrow">Geoquest</span>
           <h1 class="h1" id="login-title">Melde dich an und <span class="accent">leg los</span></h1>
-          <p class="lead">Geoquest ist für dich und deine Freunde. Such dir aus, wie du reinkommst.</p>
+          <p class="lead">Lass dich irgendwo auf der Welt absetzen und finde heraus, wo du bist – allein oder gegen deine Freunde.</p>
         </div>
 
         <div id="login-notice">${noticeHtml(notice)}</div>
 
         <div class="stack">
-          <button class="btn btn--lg btn--block" type="button" data-login="twitch">${icon('user')} Mit Twitch anmelden</button>
-          <button class="btn btn--lg btn--block btn--secondary" type="button" data-login="schulplaner">${icon('flag')} Mit Schulplaner anmelden</button>
+          <button class="btn btn--lg btn--block btn--twitch" type="button" data-login="twitch">${icon('twitch', { cls: 'icon--lg' })} Mit Twitch anmelden</button>
+          <button class="btn btn--lg btn--block btn--white" type="button" data-login="schulplaner"><img class="btn__logo" src="img/schulplaner.svg" alt="" width="30" height="30"> Mit Schulplaner anmelden</button>
         </div>
 
         <p class="login__hint">Twitch-Konten müssen vorher freigeschaltet sein. Beim Schulplaner-Weg wirst du kurz zum Schulplaner geleitet und kommst danach automatisch zurück.</p>

@@ -191,6 +191,7 @@ Beim Testen mit Playwright: Server auf `127.0.0.1:8080`, keine Konsolenfehler, M
 - `js/ui/header-user.js` – Kopfzeile (`#header-user`: Button „Anmelden“ bzw. Avatar + Name → `#/profil`) und Menüpunkte mit `data-auth="in|out"`
   (Profil, Abmelden, Anmelden). `js/ui/dialog.js`: `openDialog(...)` gibt jetzt ein Promise mit `.el` und `.close(value)` zurück;
   `actions: []` blendet die Knopfleiste aus (für Formulare mit eigenen Knöpfen).
+- Login-Knöpfe: Twitch lila (`.btn--twitch`, Glyphe `icon('twitch')`), Schulplaner weiß (`.btn--white`, Logo `img/schulplaner.svg` aus dem Schulplaner-Repo). Herkunft in `THIRD_PARTY.md`.
 - `css/pages.css` – `.header-user`, `.notice` (`--info`), `.login`, `.welcome`, `.mode-card`, `.join`, `.profile-head`, `.stats`/`.stat`.
 - Getestet mit Playwright (Supabase und Schulplaner gemockt): Twitch-Rückweg, Ablehnung, Netzfehler, Schulplaner (Erfolg, Abbruch,
   falscher/fehlender `state`, Funktion lehnt ab), Spiel erstellen (Party/Duell/Solo), Beitreten (Fehler/Erfolg), Profil, Abmelden;

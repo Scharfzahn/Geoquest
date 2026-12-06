@@ -141,3 +141,10 @@ SOFTWARE.
 
 Wird (ab Frontend 3) über die offiziellen Google-APIs eingebunden und unterliegt den Nutzungsbedingungen von Google.
 Es liegt kein Google-Code im Repository.
+
+## Twitch-Glyphe und Schulplaner-Logo (Anmelde-Knöpfe)
+
+- `img/icons.svg` (Symbol `i-twitch`): Pfad der Twitch-Glyphe aus Simple Icons (CC0 1.0). Die Marke „Twitch“ gehört Twitch Interactive, Inc.
+  und wird nur auf dem Knopf „Mit Twitch anmelden“ verwendet.
+- `img/schulplaner.svg`: Logo des Schulplaners (eigenes Projekt, `Scharfzahn/Schulplaner-`), nur auf dem Knopf „Mit Schulplaner anmelden“.
+

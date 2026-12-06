@@ -55,6 +55,24 @@
 }
 
 /* ───────── Login ───────── */
+/* Anmelde-Knöpfe der beiden Wege */
+.btn--twitch {
+  --btn-bg: #9146ff;
+  --btn-bg-hover: #a970ff;
+  --btn-edge: #5c16c5;
+  --btn-fg: #fff;
+  --btn-glow: rgba(145, 70, 255, 0.7);
+}
+.btn--white {
+  --btn-bg: #fff;
+  --btn-bg-hover: #eef0ff;
+  --btn-edge: #a9aed0;
+  --btn-fg: var(--text-on-light);
+  --btn-glow: rgba(255, 255, 255, 0.5);
+}
+.btn__logo { width: 1.9em; height: 1.9em; border-radius: 22%; flex: none; }
+.login .btn--lg { padding-inline: 1.2em; font-size: clamp(0.82rem, 4vw, 1.1rem); letter-spacing: 0.03em; }
+
 .login { padding: clamp(var(--s-5), 5vw, var(--s-7)); text-align: center; }
 .login__head { display: grid; justify-items: center; gap: var(--s-3); }
 .login__mark { width: 84px; height: 84px; animation: login-mark 0.7s var(--ease-spring) both; }

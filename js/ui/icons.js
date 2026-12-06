@@ -7,7 +7,7 @@ import { html } from './dom.js';
 export const ICON_NAMES = [
   'pin', 'flag', 'compass', 'clock', 'trophy', 'heart', 'crown', 'check',
   'zoom-in', 'zoom-out', 'map', 'user', 'logout', 'copy', 'play', 'swords', 'group',
-  'menu', 'close', 'external', 'info', 'alert',
+  'menu', 'close', 'external', 'info', 'alert', 'twitch',
 ];
 
 /** Icon als HTML. `cls` z. B. 'icon--lg'; `label` macht es für Screenreader sichtbar. */
