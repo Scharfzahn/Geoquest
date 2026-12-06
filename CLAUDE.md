@@ -434,5 +434,5 @@ Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildsch
 - Behoben: Rechts stand das Schild außen neben dem Avatar (`order: -1` mit `row-reverse`) – jetzt spiegelbildlich innen. Auf schmalen Handys/quer blieben vom Namen nur „N…“:
   dort jetzt kompaktes Schild, „(du)“ nur für Screenreader (grüner Ring zeigt „du“), das Runden-Schild in der Mitte entfällt (Runde steht im HUD bzw. über dem Ergebnis).
   Team-Duell: Zeile 1 Teamname + Schild, Zeile 2 Mitglieder (vorher rutschte das Schild je nach Namenslänge in eine andere Zeile); „(dein Team)“ im HP-Kopf nur für Screenreader.
-- „Bewegen geht nicht“: noch keine Gerätedetails von Noah (Gerät, Browser, Modus, Einstellung „Bewegen“ an/aus) – offen.
+- „Bewegen geht nicht“: laut Noah (06.12.) geht es jetzt – vermutlich durch die Panorama-Auswahl mit `links` in `js/location.js` (Commit 652eb76). Erledigt; falls es wieder auftritt: Gerät, Browser, Modus, Einstellung „Bewegen“ erfragen.
 
