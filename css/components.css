@@ -1014,3 +1014,8 @@
 /* In der Spielansicht liegen oben HUD, Spielerleiste und Duell-Kopf – Hinweise erscheinen dort unten,
    über den Knöpfen „Karte“/„Raten“ */
 body[data-chrome="game"] .toast-region { top: auto; bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* Auswahl-Leiste, die im Formular die volle Breite nutzt und auf schmalen Schirmen umbricht */
+.segmented--fit { display: flex; flex-wrap: wrap; border-radius: var(--r-md); }
+.segmented--fit label { flex: 1 1 auto; }
+.segmented--fit span { justify-content: center; width: 100%; padding: 0 0.9em; }

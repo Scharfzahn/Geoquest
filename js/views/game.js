@@ -28,7 +28,9 @@ import { createResultMap } from '../game/result-map.js';
 import { hudMarkup, fmtClock } from '../game/hud.js';
 import { finalMarkup, animateFinal } from '../game/final.js';
 import { stripMarkup, updateStrip } from '../game/players-strip.js';
-import { duelHudMarkup, updateDuelHud, popMultiplier, duelResultMarkup, playHit, hpBefore, duelSides, duelFinalMarkup, animateDuelFinal, surrenderedId } from '../game/duel.js';
+import { duelHudMarkup, updateDuelHud, popMultiplier, duelResultMarkup, playHit, hpBefore, duelSides, duelFinalMarkup, animateDuelFinal, surrenderedSide } from '../game/duel.js';
+import { hasTeams, isActive } from '../teams.js';
+import { teamResultMarkup } from '../game/teams-ui.js';
 import { copyText } from '../ui/clipboard.js';
 import { inviteLink } from './lobby.js';
 
@@ -195,10 +197,12 @@ class GameView {
     const before = this.lastStatus;
     this.lastStatus = game.status;
     if (!this.duel || before !== 'playing' || game.status !== 'finished') return;
-    const quit = surrenderedId(this.st);
-    if (quit && quit !== this.me) {
+    const quit = surrenderedSide(this.st, this.me);
+    if (quit === 'opp') {
       const { opp } = duelSides(this.st, this.me);
-      toast.success(`${opp?.name ?? 'Dein Gegner'} hat aufgegeben – du gewinnst das Duell!`, { title: 'Sieg' });
+      toast.success(opp?.isTeam
+        ? `${opp.name} hat aufgegeben – dein Team gewinnt das Duell!`
+        : `${opp?.name ?? 'Dein Gegner'} hat aufgegeben – du gewinnst das Duell!`, { title: 'Sieg' });
     }
   }
 
@@ -263,15 +267,24 @@ class GameView {
     if (!btn) return;
     const onClick = async () => {
       const { game, players } = this.st;
-      const duel = game.mode === 'duel' && game.status === 'playing';
+      let duel = game.mode === 'duel' && game.status === 'playing';
+      // Team-Duell: Sind noch andere aus meinem Team da, spielt das Team ohne mich weiter (kein Aufgeben)
+      const meP = players.find((p) => p.user_id === this.me);
+      const teamLeave = duel && hasTeams(game) && !meP?.left_at
+        && players.some((p) => p.team === meP?.team && p.user_id !== this.me && isActive(p));
+      const teamGiveUp = duel && hasTeams(game) && !teamLeave && !meP?.left_at;
+      if (duel && meP?.left_at) duel = false; // schon gegangen: nur noch zuschauen
+      if (teamLeave) duel = false;
       // Party: Verlässt der Host das Spiel, geht die Rolle an den nächsten Mitspieler (macht der Server)
       const handover = game.mode === 'party' && game.status === 'playing' && game.host_id === this.me && players.length > 1;
       const nextHost = handover ? players.find((p) => p.user_id !== this.me)?.name : '';
       const ok = await confirmDialog({
-        title: duel ? 'Aufgeben?' : 'Spiel verlassen?',
+        title: duel ? (teamGiveUp ? 'Für dein Team aufgeben?' : 'Aufgeben?') : 'Spiel verlassen?',
         message: duel
-          ? 'Wenn du aufgibst, zählt das als Niederlage.'
-          : handover
+          ? (teamGiveUp ? 'Du bist der Letzte in deinem Team. Wenn du gehst, gibt dein Team auf – das zählt als Niederlage.' : 'Wenn du aufgibst, zählt das als Niederlage.')
+          : teamLeave
+            ? 'Dein Team spielt ohne dich weiter. Du kannst danach nicht mehr mittippen.'
+            : handover
             ? `Du bist der Host. Wenn du gehst, startet ${nextHost} die nächsten Runden. Dein Stand bleibt gespeichert, über die Adresse kommst du zurück.`
             : 'Dein bisheriger Stand bleibt gespeichert. Über die Adresse dieses Spiels kommst du zurück.',
         confirmLabel: duel ? 'Aufgeben' : 'Verlassen',
@@ -279,7 +292,7 @@ class GameView {
         danger: duel,
       });
       if (!ok) return;
-      if (duel || handover) {
+      if (duel || handover || teamLeave) {
         try { await rpc('leave_game', { p_game_id: this.st.game.id }); }
         catch (err) { toast.error(err.message); return; }
       }
@@ -432,8 +445,9 @@ class GameView {
       submit.disabled = true;
       submit.classList.remove('is-loading');
       submit.classList.add('is-waiting');
+      const sides = this.duel ? duelSides(this.st, this.me) : null;
       text.textContent = this.duel
-        ? `Warten auf ${duelSides(this.st, this.me).opp?.name ?? 'Gegner'} …`
+        ? (sides.me?.isTeam ? 'Warten auf die anderen …' : `Warten auf ${sides.opp?.name ?? 'Gegner'} …`)
         : players > 1 ? `Warten … ${done} von ${players} haben getippt` : 'Tipp abgegeben …';
       return;
     }
@@ -476,7 +490,7 @@ class GameView {
     if (!round) return;
     const mine = guessOf(this.st, round.id, this.me);
     const played = this.st.players.find((p) => p.user_id === this.me);
-    if ((mine || played?.guessed_round >= round.round_no) && !this.submitted) {
+    if ((mine || played?.guessed_round >= round.round_no || played?.left_at) && !this.submitted) {
       this.submitted = true; // z. B. Seite neu geladen, nachdem schon getippt wurde
       this.guessMap?.lock();
     }
@@ -624,6 +638,7 @@ class GameView {
             <div class="score-bar__meta"><span>${!hadGuess ? 'Keine Punkte' : duel ? `Du lagst ${fmtDistance(mine.distance_m)} daneben` : 'Diese Runde'}</span><span>Gesamt <strong class="num" id="result-total">${fmtNum(myTotal - roundScore)}</strong></span></div>
           </div>
           ${duelPart ? duelPart.body : ''}
+          ${!duel && hasTeams(game) ? teamResultMarkup(this.st, round, this.me) : ''}
           ${rows.length ? html`
             <div class="stack stack--sm" style="--gap:6px">
               <div class="result__list-head"><span>Rangliste nach Runde ${round.round_no}</span><span>Gesamt</span></div>
@@ -902,14 +917,15 @@ class GameView {
     if (btn.classList.contains('is-loading')) return;
     btn.classList.add('is-loading');
     const s = this.st.game.settings ?? {};
-    const settings = { time_limit_s: s.time_limit_s ?? 180, moving: s.moving !== false, zooming: s.zooming !== false, rotating: s.rotating !== false, start_hp: s.start_hp ?? 6000 };
+    const settings = { time_limit_s: s.time_limit_s ?? 180, moving: s.moving !== false, zooming: s.zooming !== false, rotating: s.rotating !== false, start_hp: s.start_hp ?? 6000, teams: hasTeams(this.st.game) ? 2 : 0 };
     try {
       const game = await rpc('create_game', { p_mode: 'duel', p_settings: settings });
       const { opp } = duelSides(this.st, this.me);
       const copied = await copyText(inviteLink(game.code));
+      const who = opp?.isTeam ? 'allen Mitspielern' : opp?.name ?? 'deinem Gegner';
       toast.success(copied
-        ? `Einladungslink kopiert – schick ihn ${opp?.name ?? 'deinem Gegner'}.`
-        : `Raum ${game.code} ist bereit – lade ${opp?.name ?? 'deinen Gegner'} mit dem Link aus der Lobby ein.`, { title: 'Revanche' });
+        ? `Einladungslink kopiert – schick ihn ${who}.`
+        : `Raum ${game.code} ist bereit – lade ${opp?.isTeam ? 'die anderen' : opp?.name ?? 'deinen Gegner'} mit dem Link aus der Lobby ein.`, { title: 'Revanche' });
       navigate(`/lobby/${game.code}`);
     } catch (err) {
       btn.classList.remove('is-loading');

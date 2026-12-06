@@ -189,3 +189,24 @@
 @media (max-width: 420px) {
   .lobby__head .cluster .btn { width: 100%; }
 }
+
+/* ───────── Lobby: Teams ───────── */
+.lobby-players.has-teams { gap: var(--s-3); }
+.lobby-team {
+  display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--team) 10%, transparent);
+  border: 2px solid color-mix(in srgb, var(--team) 45%, transparent);
+}
+.lobby-team.is-mine { border-color: var(--team); box-shadow: 0 0 0 3px color-mix(in srgb, var(--team) 25%, transparent); }
+.lobby-team__head { display: flex; align-items: center; gap: var(--s-2); min-height: 36px; }
+.lobby-team__dot { width: 14px; height: 14px; border-radius: 50%; background: var(--team); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--team) 30%, transparent); }
+.lobby-team__name { margin: 0; flex: 1; font-size: 1.05rem; font-weight: 900; font-style: italic; color: var(--team); text-transform: uppercase; letter-spacing: 0.03em; }
+.lobby-team__count { font-weight: 800; color: var(--text-muted); }
+.lobby-team__list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.lobby-team__empty { padding: 8px 12px; color: var(--text-dim); font-weight: 700; font-style: italic; border: 2px dashed var(--line); border-radius: var(--r-md); }
+.lobby-player__move { width: auto; min-height: 36px; padding: 0 0.6em; font-size: 0.85rem; flex: none; }
+@media (pointer: coarse) { .lobby-player__move { min-height: 44px; } }
+@media (max-width: 420px) {
+  .lobby-player { flex-wrap: wrap; }
+  .lobby-player__name { flex-basis: 40%; }
+}

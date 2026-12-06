@@ -374,3 +374,38 @@ Verhalten / Entscheidungen:
   Manifest/Icons/og:image erreichbar, `supabase/`/`CLAUDE.md` nicht ausgeliefert). Kein seitliches Scrollen, Touch-Ziele ≥ 44 px, keine
   Konsolenfehler/-warnungen. **Noch nicht** gegen echtes Supabase/Google/Twitch/Schulplaner getestet (braucht Noahs Einstellungen oben).
 
+
+## Teams (in Arbeit – Datenbank fertig, Oberfläche geschrieben, aber noch NICHT getestet)
+
+Vorbild GeoGuessr „Team Duels“ (Quellen: Wikipedia „GeoGuessr“, Greasy-Fork-Skript „Team Duels advanced options“):
+jeder tippt selbst, gewertet wird pro Team. Party-Teams gibt es bei GeoGuessr offiziell nicht – die Wertung ist eigene Entscheidung.
+
+**Regeln (so implementiert):**
+- `settings.teams`: Party `0 | 2 | 3 | 4`, Duell `0 | 2` (Team-Duell), Solo immer 0. `settings.team_scoring` (nur Party): `'best'` (bester Tipp des Teams zählt) oder `'avg'` (gerundeter Durchschnitt).
+- **Team-Duell:** 2 Teams, bis 8 Spieler, gemeinsame HP (alle Mitglieder tragen denselben `hp`-Wert). Teamwert je Runde = bester Tipp; das schlechtere Team verliert
+  `(bester Teamwert − eigener Teamwert) × Multiplikator`; `guesses.damage` steht bei **jedem** Mitglied auf dem Team-Schaden. Erster Tipp irgendwem → 15-s-Countdown für alle.
+  Verlassen im laufenden Team-Duell: `left_at` wird gesetzt, das Team spielt weiter; geht der Letzte eines Teams, gibt das Team auf. Wer gegangen ist, kann nicht mehr tippen und blockiert keine Runde.
+- **Party mit Teams:** feste Rundenzahl; Team-Gesamt = Summe der Rundenwerte (best/avg). `games.winner_team` = Siegerteam, `winner_id` bleibt bester Einzelspieler.
+- Neue Spieler teilt der Server ins kleinste Team ein (`_assign_teams`, auch bei `create_game`/`join_game`/`update_settings`/`start_game`).
+- Start: Team-Duell braucht 2 besetzte Teams, Party mit Teams mindestens 2 besetzte Teams; Duell ohne Teams weiterhin genau 2 Spieler.
+
+**Datenbank (angewendet per MCP, lokal mit Postgres 16 getestet):**
+- `20261206000005_teams.sql` (MCP-Name `geoquest_teams`): Spalten `game_players.team` (1–4), `game_players.left_at`, `games.winner_team`; `_clean_settings`, `_smallest_team`,
+  `_assign_teams` (beide nicht aufrufbar für Clients), `create_game`, `join_game` (Team-Duell max. 8), `update_settings` (Fehler, wenn Duell mit >2 Spielern auf 1-gegen-1 gestellt wird),
+  **neue RPC `set_team(p_game_id, p_user_id, p_team)`** (nur Lobby; `p_user_id = null` = ich selbst, andere verschieben darf nur der Host), `leave_game`, `start_game`, `_finish_round`, `_finish_game`.
+- `20261206000006_team_left_players.sql` (MCP `geoquest_team_left_players`): `submit_guess`/`finish_round` zählen nur Spieler mit `left_at is null`; Gegangene bekommen „Du hast das Spiel verlassen.“
+
+**Oberfläche (geschrieben, Syntax geprüft, noch nicht im Browser getestet):**
+- `js/teams.js` – `TEAMS` (Blau/Rot/Grün/Gelb mit Farben), `teamInfo`, `teamCount`, `hasTeams`, `teamsOf`, `teamRoundValue`, `teamStandings` (rechnet wie `_finish_game`), `teamStyle` (`--team`), `isActive`.
+- `js/settings-form.js` – Party „Teams“ (Aus/2/3/4) + „Teamwertung“ (Bester Tipp/Durchschnitt, nur sichtbar bei Teams), Duell „Spielart“ (1 gegen 1 / Team-Duell); `.segmented--fit` in `components.css`.
+- `js/views/lobby.js` – Spieler nach Team gruppiert (`.lobby-team`, CSS in `pages.css`), „Beitreten“ je Team (`set_team` mit `p_user_id: null`), Host verschiebt per `<select>` neben dem Namen;
+  `startBlocker()` spiegelt die Startprüfungen; max. Spieler Team-Duell 8; Einstellungen zeigen Spielart/Teams/Teamwertung. Liste wird nur bei Änderung neu gezeichnet (`data-sig`).
+- `js/game/duel.js` – verallgemeinert auf **Seiten**: `duelSides` liefert `{ key: 'me'|'opp', team, members, lead, name, color, isTeam }` (1-gegen-1 = Seite mit einem Mitglied, `name` = Spielername);
+  `sideBest`, `surrenderedSide` (ersetzt `surrenderedId`), HUD zeigt im Team-Duell Teamname + Mitglieder-Avatare mit eigenem Haken (`.duel-member[data-member]`, Gegangene grau),
+  Ergebnis mit Team-Kopfzeile (bester Tipp, Schaden) und Mitgliedszeilen (Krone = zählt fürs Team), Endbildschirm nach `winner_team`, HP-Verlauf je Team in Teamfarben.
+- `js/game/teams-ui.js` – Party: Team-Rangliste im Rundenergebnis (`teamResultMarkup`), Teamwertung + Titel in der Endabrechnung (`teamFinalMarkup`, `teamFinalTitle`), danach „Beste Einzelspieler“ (Podium).
+- `js/game/players-strip.js` – Party-Leiste nach Team sortiert, Ring in Teamfarbe. `js/views/game.js` – Wartetext im Team-Duell „Warten auf die anderen …“,
+  Verlassen: Team spielt ohne dich weiter (bzw. Letzter = Team gibt auf), Aufgabe-Toast mit Teamname, Revanche übernimmt `teams: 2`. CSS-Block „Teams“ am Ende von `css/game.css`.
+
+**Offen:** Playwright-Mock-Server (Nachbau der SQL-Logik) um Teams erweitern und alles testen (Lobby-Einteilung, Team-Duell bis K.o. und Verlassen, Party mit Teams best/avg,
+Desktop + 360/375 px, Querformat, `prefers-reduced-motion`, keine Konsolenfehler); Fehler beheben; README (Modi/Regeln) und RPC-Tabelle oben um `set_team` ergänzen; Fahrplan-Punkt abhaken.

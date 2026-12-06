@@ -22,13 +22,13 @@ const MODES = {
   },
   party: {
     name: 'Party', icon: 'group', tone: 'card__icon--yellow',
-    text: 'Mit Freunden im selben Raum – wer liegt am nächsten dran?',
-    detail: 'Bis zu 20 Mitspieler treten mit einem Raum-Code bei. Wer die meisten Punkte sammelt, gewinnt.',
+    text: 'Mit Freunden im selben Raum – jeder für sich oder in Teams.',
+    detail: 'Bis zu 20 Mitspieler treten mit einem Raum-Code bei. Wer die meisten Punkte sammelt, gewinnt – allein oder als Team.',
   },
   duel: {
     name: 'Duell', icon: 'swords', tone: 'card__icon--green',
-    text: 'Eins gegen eins. Wer schlechter rät, verliert Lebenspunkte.',
-    detail: 'Zwei Spieler mit gleich vielen Lebenspunkten (einstellbar). Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis jemand bei 0 steht.',
+    text: 'Eins gegen eins oder Team gegen Team. Wer schlechter rät, verliert Lebenspunkte.',
+    detail: 'Zwei Seiten mit gleich vielen Lebenspunkten (einstellbar). Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis eine Seite bei 0 steht.',
   },
 };
 

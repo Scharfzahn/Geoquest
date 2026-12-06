@@ -5,6 +5,8 @@
 // Wer die Adresse öffnet, ohne im Raum zu sein, tritt automatisch bei (join_game). Der Server ist die Wahrheit:
 // bei jedem Echtzeit-Ereignis (und zur Sicherheit alle 6 s) wird der Raum neu geladen und angezeigt.
 // Status „playing“ / „finished“ → weiter zu #/spiel/CODE. Starten darf nur der Host (Ortssuche im Browser).
+// Teams (settings.teams ≥ 2): Spieler stehen nach Team gruppiert; jeder wechselt selbst („Beitreten“, rpc set_team),
+// der Host kann andere über die Auswahl neben dem Namen verschieben. Neue Spieler teilt der Server ins kleinste Team ein.
 
 import { html, render, $, fmtNum } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -19,11 +21,24 @@ import { navigate } from '../router.js';
 import { hasGoogleKey } from '../config.js';
 import { findLocation } from '../location.js';
 import { fetchGame, subscribeGame } from '../game-state.js';
+import { TEAMS, teamInfo, teamCount, teamsOf, teamStyle, scoringAvg, SCORING_LABEL } from '../teams.js';
 import { MODE_NAME, fmtTimeLimit, normalizeSettings, settingsFields, bindSettingsFields, readSettings } from '../settings-form.js';
 
 export const title = 'Lobby';
 
 const MAX_PLAYERS = { solo: 1, party: 20, duel: 2 };
+const maxPlayers = (game) => (game.mode === 'duel' && teamCount(game) ? 8 : MAX_PLAYERS[game.mode] ?? 20);
+
+/** Was dem Start noch fehlt (Text) oder null. Spiegelt die Prüfungen von start_game. */
+function startBlocker(st) {
+  const { game, players } = st;
+  const n = teamCount(game);
+  if (game.mode === 'duel' && !n) return players.length !== 2 ? 'Warten auf Gegner' : null;
+  if (!n) return null;
+  const filled = teamsOf(st).filter((t) => t.members.length).length;
+  if (game.mode === 'duel') return filled < 2 ? (players.length < 2 ? 'Warten auf Gegner' : 'Beide Teams brauchen Spieler') : null;
+  return filled < 2 ? 'Mindestens zwei Teams besetzen' : null;
+}
 const POLL_MS = 6000;
 
 export function mount(root, { params }) {
@@ -117,6 +132,7 @@ class LobbyView {
     this.unsub?.();
     this.settingsDialog?.close();
     this.root.removeEventListener('click', this.onActionClick);
+    this.root.removeEventListener('change', this.onTeamChange);
   }
 
   async reload() {
@@ -208,6 +224,7 @@ class LobbyView {
     $('#copy-link', this.root)?.addEventListener('click', () => this.copy(inviteLink(this.code), 'Der Einladungslink wurde kopiert.'));
     $('#edit-settings', this.root).addEventListener('click', () => this.editSettings());
     this.root.addEventListener('click', this.onActionClick);
+    this.root.addEventListener('change', this.onTeamChange);
     this.update();
   }
 
@@ -216,7 +233,31 @@ class LobbyView {
     if (!b || b.disabled) return;
     if (b.dataset.act === 'start') this.startGame(b);
     if (b.dataset.act === 'leave') this.leave();
+    if (b.dataset.act === 'join-team') this.setTeam(null, Number(b.dataset.team), b);
   };
+
+  onTeamChange = (e) => {
+    const sel = e.target.closest('select[data-move]');
+    if (sel) this.setTeam(sel.dataset.move, Number(sel.value), sel);
+  };
+
+  /** Team wechseln (userId null = ich selbst) bzw. als Host jemanden verschieben. */
+  async setTeam(userId, team, el) {
+    if (this.teamBusy) return;
+    this.teamBusy = true;
+    el.classList?.add('is-loading');
+    el.disabled = true;
+    try {
+      await rpc('set_team', { p_game_id: this.game.id, p_user_id: userId, p_team: team });
+      await this.reload();
+    } catch (err) {
+      toast.error(err.message, { title: 'Team-Wechsel nicht möglich' });
+      if (this.st) { $('#players', this.root).dataset.sig = ''; this.renderPlayers(); }
+    } finally {
+      this.teamBusy = false;
+      if (el.isConnected) { el.classList?.remove('is-loading'); el.disabled = false; }
+    }
+  }
 
   async copy(text, okMessage) {
     const ok = await copyText(text);
@@ -257,24 +298,56 @@ class LobbyView {
 
   nameOf(userId) { return this.names?.get(userId) ?? null; }
 
+  playerItem(p) {
+    const { game } = this.st;
+    const isNew = !this.seenOnce.has(p.user_id);
+    const n = teamCount(game);
+    const canMove = n && this.isHost && p.user_id !== this.me && !this.starting;
+    return html`
+      <li class="lobby-player ${p.user_id === this.me ? 'is-me' : ''} ${isNew ? 'is-new' : ''}" data-uid="${p.user_id}">
+        ${avatar({ name: p.name, url: p.avatar, size: 'md', status: p.user_id === game.host_id ? 'host' : '' })}
+        <span class="lobby-player__name">${p.name}</span>
+        ${p.user_id === this.me ? html`<span class="badge badge--purple">Du</span>` : ''}
+        ${p.user_id === game.host_id ? html`<span class="badge badge--yellow">${icon('crown', { cls: 'icon--sm' })} Host</span>` : ''}
+        ${canMove ? html`
+          <select class="select select--sm lobby-player__move" data-move="${p.user_id}" aria-label="${p.name} in ein anderes Team verschieben">
+            ${TEAMS.slice(0, n).map((t) => html`<option value="${t.no}" ${t.no === p.team ? 'selected' : ''}>${t.short}</option>`)}
+          </select>` : ''}
+      </li>`;
+  }
+
   renderPlayers() {
     const { game, players } = this.st;
-    const max = MAX_PLAYERS[game.mode] ?? 20;
+    const max = maxPlayers(game);
     const list = $('#players', this.root);
+    const n = teamCount(game);
     $('#players-count', this.root).textContent = `${players.length} / ${max}`;
 
-    const empty = game.mode === 'duel' && players.length < 2
-      ? html`<li class="lobby-players__empty"><span class="lobby-players__slot">?</span><span>Warten auf deinen Gegner …</span></li>` : '';
-    list.innerHTML = String(html`${players.map((p) => {
-      const isNew = !this.seenOnce.has(p.user_id);
-      return html`
-        <li class="lobby-player ${p.user_id === this.me ? 'is-me' : ''} ${isNew ? 'is-new' : ''}" data-uid="${p.user_id}">
-          ${avatar({ name: p.name, url: p.avatar, size: 'md', status: p.user_id === game.host_id ? 'host' : '' })}
-          <span class="lobby-player__name">${p.name}</span>
-          ${p.user_id === this.me ? html`<span class="badge badge--purple">Du</span>` : ''}
-          ${p.user_id === game.host_id ? html`<span class="badge badge--yellow">${icon('crown', { cls: 'icon--sm' })} Host</span>` : ''}
-        </li>`;
-    })}${empty}`);
+    // Nur neu zeichnen, wenn sich etwas ändert (sonst springt eine offene Auswahl zu)
+    const sig = [n, game.host_id, this.me, this.starting, ...players.map((p) => `${p.user_id}:${p.team}`)].join('|');
+    if (list.dataset.sig === sig) return;
+    list.dataset.sig = sig;
+    list.classList.toggle('has-teams', !!n);
+
+    if (n) {
+      const mine = players.find((p) => p.user_id === this.me)?.team;
+      list.innerHTML = String(html`${teamsOf(this.st).map((t) => html`
+        <li class="lobby-team ${t.no === mine ? 'is-mine' : ''}" style="${teamStyle(t.no)}">
+          <div class="lobby-team__head">
+            <span class="lobby-team__dot" aria-hidden="true"></span>
+            <h3 class="lobby-team__name">${t.name}</h3>
+            <span class="lobby-team__count num">${t.members.length}</span>
+            ${t.no !== mine && !this.starting ? html`<button class="btn btn--secondary btn--sm" type="button" data-act="join-team" data-team="${t.no}">Beitreten</button>` : ''}
+          </div>
+          <ul class="lobby-team__list" aria-label="${t.name}">
+            ${t.members.length ? t.members.map((p) => this.playerItem(p)) : html`<li class="lobby-team__empty">Noch niemand</li>`}
+          </ul>
+        </li>`)}`);
+    } else {
+      const empty = game.mode === 'duel' && players.length < 2
+        ? html`<li class="lobby-players__empty"><span class="lobby-players__slot">?</span><span>Warten auf deinen Gegner …</span></li>` : '';
+      list.innerHTML = String(html`${players.map((p) => this.playerItem(p))}${empty}`);
+    }
     players.forEach((p) => this.seenOnce.add(p.user_id));
   }
 
@@ -285,6 +358,9 @@ class LobbyView {
     render($('#settings', this.root), html`
       <dl class="lobby-facts">
         <div><dt>Runden</dt><dd>${rounds}</dd></div>
+        ${this.game.mode !== 'solo' ? html`<div><dt>${this.game.mode === 'duel' ? 'Spielart' : 'Teams'}</dt><dd>${teamCount(this.game)
+          ? (this.game.mode === 'duel' ? 'Team-Duell' : `${teamCount(this.game)} Teams`) : (this.game.mode === 'duel' ? '1 gegen 1' : 'Jeder für sich')}</dd></div>` : ''}
+        ${this.game.mode === 'party' && teamCount(this.game) ? html`<div><dt>Teamwertung</dt><dd>${SCORING_LABEL[scoringAvg(this.game) ? 'avg' : 'best']}</dd></div>` : ''}
         ${this.game.mode === 'duel' ? html`<div><dt>Lebenspunkte</dt><dd>${fmtNum(s.start_hp ?? 6000)}</dd></div>` : ''}
         <div><dt>Zeitlimit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
       </dl>
@@ -296,13 +372,15 @@ class LobbyView {
     const box = $('#actions', this.root);
     const noKey = !hasGoogleKey();
     const duel = game.mode === 'duel';
-    const needOpponent = duel && players.length !== 2;
+    const blocker = startBlocker(this.st);
+    const needOpponent = !!blocker;
+    const teams = teamCount(game);
     const host = this.isHost;
     const hostName = this.nameOf(game.host_id) ?? 'dem Host';
     const busy = this.starting || this.leaving;
 
     // Nur neu zeichnen, wenn sich etwas Sichtbares ändert (der „Wird gesucht“-Zustand bleibt stehen)
-    const sig = [host, needOpponent, noKey, busy, hostName, game.mode].join('|');
+    const sig = [host, blocker, noKey, busy, hostName, game.mode, teams].join('|');
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
 
@@ -311,14 +389,15 @@ class LobbyView {
       <div class="cluster cluster--center">
         ${host ? html`
           <button class="btn btn--success btn--lg ${this.starting ? 'is-loading' : ''}" type="button" data-act="start" id="start" ${noKey || needOpponent || busy ? html`disabled` : ''}>
-            ${icon('play')} <span id="start-text">${needOpponent ? 'Warten auf Gegner' : 'Starten'}</span>
+            ${icon('play')} <span id="start-text">${blocker ?? 'Starten'}</span>
           </button>` : html`
           <p class="lobby__waiting" role="status"><span class="spinner spinner--sm"></span> Warten auf ${hostName} …</p>`}
         <button class="btn btn--ghost ${host ? '' : 'btn--lg'}" type="button" data-act="leave" ${busy ? html`disabled` : ''}>${icon('logout')} Raum verlassen</button>
       </div>
       <p class="muted small text-center" id="start-status" role="status" ${this.starting ? '' : html`hidden`}>${this.starting ? 'Ein Ort wird für alle gesucht …' : ''}</p>
       ${host && !needOpponent && game.mode === 'party' ? html`<p class="muted small text-center">Nach dem Start können keine Spieler mehr beitreten.</p>` : ''}
-      ${host && duel && needOpponent ? html`<p class="muted small text-center">Ein Duell braucht genau zwei Spieler. Schick den Code an deinen Gegner.</p>` : ''}`);
+      ${host && duel && needOpponent && !teams ? html`<p class="muted small text-center">Ein Duell braucht genau zwei Spieler. Schick den Code an deinen Gegner.</p>` : ''}
+      ${host && needOpponent && teams ? html`<p class="muted small text-center">${duel ? 'Im Team-Duell braucht jedes der beiden Teams mindestens einen Spieler.' : 'Für ein Spiel mit Teams müssen mindestens zwei Teams besetzt sein.'} Verschiebe Spieler über die Auswahl neben dem Namen.</p>` : ''}`);
   }
 
   // ───────────────────────── Aktionen ─────────────────────────

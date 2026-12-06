@@ -7,6 +7,8 @@ import { icon } from '../ui/icons.js';
 import { avatar } from '../ui/avatar.js';
 import { animateScore, countUp, nextFrame } from '../ui/motion.js';
 import { roundBar } from './hud.js';
+import { hasTeams } from '../teams.js';
+import { teamFinalMarkup, teamFinalTitle, animateTeamFinal } from './teams-ui.js';
 import { MAX_POINTS_PER_ROUND, guessOf, pointsByRound, totalRounds } from '../game-state.js';
 
 /** Rangliste: nach Gesamtpunkten, bei Gleichstand wer zuerst beigetreten ist (wie die Datenbank). */
@@ -141,17 +143,21 @@ export function finalMarkup(st, meId) {
   const pts = pointsByRound(st, meId);
   const myRank = list.findIndex((p) => p.user_id === meId) + 1;
   const rest = list.slice(3);
+  const teams = !solo && hasTeams(game);
+  const myTeamWon = teams && game.winner_team != null && me?.team === game.winner_team;
 
   return html`
     <div class="game game--final">
       <div class="final ${solo ? '' : 'final--wide'}">
         <div class="final__card card stack stack--lg">
           <div class="final__head">
-            <span class="final__trophy ${won ? 'is-winner' : ''}">${icon('trophy', { cls: 'icon--xl' })}</span>
+            <span class="final__trophy ${(teams ? myTeamWon : won) ? 'is-winner' : ''}">${icon('trophy', { cls: 'icon--xl' })}</span>
             <span class="eyebrow">Endabrechnung</span>
-            <h1 class="h1">${solo ? 'Geschafft!' : won ? html`Du hast <span class="accent">gewonnen</span>!` : myRank ? `Du bist Platz ${myRank}` : 'Spiel beendet'}</h1>
+            <h1 class="h1">${teams ? teamFinalTitle(st, meId) : solo ? 'Geschafft!' : won ? html`Du hast <span class="accent">gewonnen</span>!` : myRank ? `Du bist Platz ${myRank}` : 'Spiel beendet'}</h1>
           </div>
 
+          ${teams ? teamFinalMarkup(st, meId) : ''}
+          ${teams ? html`<h2 class="h4 muted text-center">Beste Einzelspieler</h2>` : ''}
           ${!solo ? podium(list, meId) : ''}
 
           ${me ? html`
@@ -204,4 +210,5 @@ export async function animateFinal(root) {
   if (bar) animateScore(bar, Number(bar.dataset.points), Number(bar.dataset.max));
   $$('.podium__points', root).forEach((el) => countUp(el, Number(el.dataset.points), { duration: 1400, format: fmtNum }));
   $$('.ranking__points', root).forEach((el) => countUp(el, Number(el.dataset.points), { duration: 1100, format: fmtNum }));
+  animateTeamFinal(root);
 }

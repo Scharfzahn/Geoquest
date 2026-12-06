@@ -7,14 +7,18 @@ import { html, $, $$ } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { avatar } from '../ui/avatar.js';
 import { replayClass } from '../ui/motion.js';
+import { hasTeams, teamInfo, teamStyle } from '../teams.js';
+
+/** Reihenfolge der Leiste: mit Teams nach Team gruppiert. */
+const ordered = (st) => (hasTeams(st.game) ? [...st.players].sort((a, b) => (a.team ?? 9) - (b.team ?? 9)) : st.players);
 
 export const hasGuessed = (p, round) => p.guessed_round >= round.round_no;
 
-function item(p, round, meId) {
+function item(p, round, meId, teams = false) {
   const done = hasGuessed(p, round);
-  const label = `${p.name}${p.user_id === meId ? ' (du)' : ''}: ${done ? 'hat getippt' : 'überlegt noch'}`;
+  const label = `${p.name}${p.user_id === meId ? ' (du)' : ''}${teams && p.team ? ` (${teamInfo(p.team).name})` : ''}: ${done ? 'hat getippt' : 'überlegt noch'}`;
   return html`
-    <li class="strip-player ${done ? 'is-done' : ''} ${p.user_id === meId ? 'is-me' : ''}" data-uid="${p.user_id}" title="${label}">
+    <li class="strip-player ${done ? 'is-done' : ''} ${p.user_id === meId ? 'is-me' : ''} ${teams ? 'has-team' : ''}" data-uid="${p.user_id}" title="${label}" style="${teams && p.team ? teamStyle(p.team) : ''}">
       ${avatar({ name: p.name, url: p.avatar, size: 'sm' })}
       <span class="strip-player__check" aria-hidden="true">${icon('check', { cls: 'icon--sm' })}</span>
       <span class="sr-only">${label}</span>
@@ -26,7 +30,7 @@ export function stripMarkup(st, round, meId) {
   if (st.players.length < 2) return '';
   return html`
     <div class="players-strip" id="strip" data-sig="${st.players.map((p) => p.user_id).join(',')}">
-      <ul class="players-strip__list" aria-label="Wer hat schon getippt?">${st.players.map((p) => item(p, round, meId))}</ul>
+      <ul class="players-strip__list" aria-label="Wer hat schon getippt?">${ordered(st).map((p) => item(p, round, meId, hasTeams(st.game)))}</ul>
       <span class="players-strip__label" id="strip-label" role="status" aria-live="polite"></span>
       <button class="btn btn--secondary btn--sm players-strip__force" type="button" id="btn-force" hidden>${icon('flag', { cls: 'icon--sm' })} Runde beenden</button>
     </div>`;
@@ -44,7 +48,7 @@ export function updateStrip(root, st, round, meId, { iGuessed = false } = {}) {
   if (strip.dataset.sig !== sig) {
     // Es sind Spieler dazugekommen/weggefallen: Liste neu aufbauen
     strip.dataset.sig = sig;
-    $('.players-strip__list', strip).innerHTML = String(html`${st.players.map((p) => item(p, round, meId))}`);
+    $('.players-strip__list', strip).innerHTML = String(html`${ordered(st).map((p) => item(p, round, meId, hasTeams(st.game)))}`);
   }
   let done = 0;
   for (const p of st.players) {

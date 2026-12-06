@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Geoquest – Spiel-Einstellungen: Formularfelder (Runden, Zeitlimit, Bewegen/Zoomen/Drehen), die Startseite
 // (Raum erstellen) und Lobby (Einstellungen ändern) gemeinsam benutzen, dazu Zusammenfassung und Standardwerte.
+// Teams: Party „Teams“ Aus/2/3/4 + „Teamwertung“ (bester Tipp / Durchschnitt), Duell „1 gegen 1“ / „Team-Duell“.
 
 import { html, fmtNum } from './ui/dom.js';
 
@@ -10,8 +11,8 @@ export const MODE_NAME = { solo: 'Solo', party: 'Party', duel: 'Duell' };
 /** Standardwerte je Modus (Duell: Runden unbegrenzt, 0). */
 export const DEFAULTS = {
   solo: { rounds: 5, time_limit_s: 0 },
-  party: { rounds: 5, time_limit_s: 120 },
-  duel: { rounds: 0, time_limit_s: 180, start_hp: 6000 },
+  party: { rounds: 5, time_limit_s: 120, teams: 0, team_scoring: 'best' },
+  duel: { rounds: 0, time_limit_s: 180, start_hp: 6000, teams: 0 },
 };
 
 /** 0 → „Kein Zeitlimit“, 90 → „1:30 Min“, 30 → „30 Sek“ */
@@ -32,11 +33,49 @@ export function normalizeSettings(mode, saved = {}) {
     zooming: saved.zooming !== false,
     rotating: saved.rotating !== false,
     // Lebenspunkte gibt es nur im Duell (1.000–20.000, in 500er-Schritten im Regler)
+    ...(mode === 'party' ? {
+      teams: [2, 3, 4].includes(Number(saved.teams)) ? Number(saved.teams) : 0,
+      team_scoring: saved.team_scoring === 'avg' ? 'avg' : 'best',
+    } : {}),
+    ...(mode === 'duel' ? { teams: Number(saved.teams) >= 2 ? 2 : 0 } : {}),
     ...(mode === 'duel' ? { start_hp: Number.isFinite(saved.start_hp) ? Math.min(20000, Math.max(1000, Math.round(saved.start_hp / 100) * 100)) : base.start_hp } : {}),
   };
 }
 
 const setPct = (range) => range.style.setProperty('--pct', ((range.value - range.min) / (range.max - range.min)) * 100 + '%');
+
+function segmented(name, label, options, value, hint = '') {
+  return html`
+    <div class="field">
+      <span class="field__label" id="lbl-${name}">${label}</span>
+      <div class="segmented segmented--fit" role="radiogroup" aria-labelledby="lbl-${name}">
+        ${options.map(([v, text]) => html`<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(value) ? 'checked' : ''}><span>${text}</span></label>`)}
+      </div>
+      ${hint ? html`<span class="field__hint" data-hint="${name}">${hint}</span>` : ''}
+    </div>`;
+}
+
+const SCORING_HINT = {
+  best: 'Pro Runde zählt der beste Tipp jedes Teams. Gut für Teams mit einem Experten.',
+  avg: 'Pro Runde zählt der Durchschnitt aller Tipps im Team. Jeder Tipp ist wichtig.',
+};
+
+/** Team-Felder (Party: Anzahl + Wertung, Duell: 1 gegen 1 / Team-Duell). */
+function teamFields(mode, s) {
+  if (mode === 'party') {
+    return html`
+      ${segmented('teams', 'Teams', [[0, 'Aus'], [2, '2 Teams'], [3, '3'], [4, '4']], s.teams,
+        'Jeder tippt selbst, die Punkte zählen fürs Team. Einteilen könnt ihr euch in der Lobby.')}
+      <div data-scoring ${s.teams ? '' : html`hidden`}>
+        ${segmented('team_scoring', 'Teamwertung', [['best', 'Bester Tipp'], ['avg', 'Durchschnitt']], s.team_scoring, SCORING_HINT[s.team_scoring])}
+      </div>`;
+  }
+  if (mode === 'duel') {
+    return segmented('teams', 'Spielart', [[0, '1 gegen 1'], [2, 'Team-Duell']], s.teams,
+      'Team-Duell: zwei Teams (bis zu 8 Spieler) teilen sich die Lebenspunkte. Pro Runde zählt der beste Tipp im Team.');
+  }
+  return '';
+}
 
 function switchRow(name, label, checked) {
   return html`<label class="switch"><input type="checkbox" role="switch" name="${name}" ${checked ? 'checked' : ''}><span class="switch__track"></span><span>${label}</span></label>`;
@@ -45,6 +84,7 @@ function switchRow(name, label, checked) {
 /** Die Felder selbst (ohne <form> und Knöpfe). `id` trennt die Element-IDs, falls zwei Formulare existieren. */
 export function settingsFields(mode, s) {
   return html`
+    ${teamFields(mode, s)}
     ${mode !== 'duel' ? html`
       <div class="field">
         <label class="field__label" for="set-rounds">Runden: <span id="set-rounds-v" class="num">${s.rounds}</span></label>
@@ -80,8 +120,20 @@ export function bindSettingsFields(form) {
     setPct(time);
   };
   for (const el of [rounds, time, hp]) el?.addEventListener('input', sync);
+  // Teams: Wertung nur zeigen, wenn Teams an sind; Hinweis zur Wertung wechselt mit
+  const onTeams = () => {
+    const box = form.querySelector('[data-scoring]');
+    if (box) box.hidden = !Number(new FormData(form).get('teams'));
+    const hint = form.querySelector('[data-hint="team_scoring"]');
+    const sc = new FormData(form).get('team_scoring');
+    if (hint && sc) hint.textContent = SCORING_HINT[sc];
+  };
+  form.addEventListener('change', onTeams);
   sync();
-  return () => { for (const el of [rounds, time, hp]) el?.removeEventListener('input', sync); };
+  return () => {
+    for (const el of [rounds, time, hp]) el?.removeEventListener('input', sync);
+    form.removeEventListener('change', onTeams);
+  };
 }
 
 /** Werte aus dem Formular lesen (so, wie `create_game` / `update_settings` sie erwarten; Duell ohne `rounds`). */
@@ -93,5 +145,10 @@ export function readSettings(form, mode) {
   };
   if (mode !== 'duel') settings.rounds = Number(fd.get('rounds'));
   else settings.start_hp = Number(fd.get('start_hp'));
+  if (mode === 'party') {
+    settings.teams = Number(fd.get('teams')) || 0;
+    settings.team_scoring = fd.get('team_scoring') === 'avg' ? 'avg' : 'best';
+  }
+  if (mode === 'duel') settings.teams = Number(fd.get('teams')) ? 2 : 0;
   return settings;
 }
