@@ -29,7 +29,7 @@ import { createResultMap } from '../game/result-map.js';
 import { hudMarkup, fmtClock } from '../game/hud.js';
 import { finalMarkup, animateFinal } from '../game/final.js';
 import { stripMarkup, updateStrip } from '../game/players-strip.js';
-import { duelHudMarkup, updateDuelHud, popMultiplier, duelResultMarkup, playHit, hpBefore, duelSides, duelFinalMarkup, animateDuelFinal, surrenderedSide } from '../game/duel.js';
+import { duelHudMarkup, updateDuelHud, popMultiplier, duelResultMarkup, playHit, playScores, roundScores, hpBefore, duelSides, duelFinalMarkup, animateDuelFinal, surrenderedSide } from '../game/duel.js';
 import { hasTeams, isActive } from '../teams.js';
 import { teamResultMarkup } from '../game/teams-ui.js';
 import { copyText } from '../ui/clipboard.js';
@@ -44,8 +44,8 @@ export const chrome = 'game';
  * an und löst die Runde erst 2 s nach Ablauf auf. Ohne Pin gibt es 0 Punkte.
  */
 const AUTO_SUBMIT_PIN_ON_TIMEOUT = true;
-/** Ab so vielen Millisekunden Restzeit (ohne eigenen Tipp) wird der Rand rot und es tickt. */
-const DANGER_MS = 10000;
+/** Ab so vielen Millisekunden Restzeit (ohne eigenen Tipp) wird der Rand rot und es tickt (jede Sekunde, wie im Duell-Countdown). */
+const DANGER_MS = 15000;
 
 const DUEL_NEXT_DELAY_MS = 4000; // advance_round im Duell: frühestens 4 s nach der Auflösung (prüft der Server)
 /**
@@ -596,11 +596,7 @@ class GameView {
       el.classList.toggle('is-on', on);
       if (on) el.style.setProperty('--danger', (1 - ms / DANGER_MS).toFixed(3));
     }
-    // Countdown nach dem ersten Tipp der anderen (Duell): einmal Alarm
-    if (on && this.duel && round && this.alarmFor !== round.id && ms > DANGER_MS - 1500) {
-      this.alarmFor = round.id;
-      play('alarm');
-    }
+    // (Ein eigener Alarm-Ton beim Start des Duell-Countdowns entfällt: das Ticken genügt, wie im Vorbild.)
     const secs = on ? Math.ceil(ms / 1000) : null;
     if (secs != null && secs !== this.lastTick) play(secs <= 3 ? 'tickHigh' : 'tick', secs);
     this.lastTick = secs;
@@ -675,7 +671,7 @@ class GameView {
       <div class="game game--result ${duel ? 'game--duel' : ''}" data-state="loading">
         <div class="game__map" id="rmap"></div>
         ${hudMarkup({ roundNo: round.round_no, total, score: myTotal - roundScore, current: round.round_no, doneUpTo: round.round_no, pts: pointsByRound(this.st, this.me) })}
-        ${duel ? duelHudMarkup(this.st, round, this.me, { countdown: false, hp: Object.fromEntries(this.st.players.map((p) => [p.user_id, hpBefore(this.st, p.user_id, round.round_no)])) }) : ''}
+        ${duel ? duelHudMarkup(this.st, round, this.me, { countdown: false, scores: roundScores(this.st, round, this.me), hp: Object.fromEntries(this.st.players.map((p) => [p.user_id, hpBefore(this.st, p.user_id, round.round_no)])) }) : ''}
         <section class="result" id="result" aria-labelledby="result-title">
           <div class="result__head">
             <span class="eyebrow">${total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`}</span>
@@ -750,7 +746,7 @@ class GameView {
 
   /** Punkte hochzählen; im Duell danach der Treffer (HP-Balken, Schadenszahl, Wackeln). */
   async revealScores(token, roundScore, myTotal) {
-    await this.scoreAnimation(roundScore, myTotal);
+    await Promise.all([this.scoreAnimation(roundScore, myTotal), this.duel ? playScores(this.root) : null]);
     if (!this.duel || token !== this.token || this.dead) return;
     await playHit(this.root, this.st, currentRound(this.st), this.me);
     if (token !== this.token || this.dead) return;

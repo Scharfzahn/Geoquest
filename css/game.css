@@ -736,3 +736,40 @@
 @media (max-width: 420px) {
   .game--play:has(.guess-map[data-open="true"]) .game__tool--sound { display: none; }
 }
+
+/* ───────── Ergebnis: weicher Übergang vom Street-View-Bild zur Karte, große Punktzahlen im Duell ───────── */
+.game--result .game__map { animation: result-map-in 0.7s var(--ease-out) both; }
+@keyframes result-map-in {
+  from { opacity: 0; transform: scale(1.08); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* Große Rundenpunkte unter dem HP-Balken: weiß mit dunklem Rand, zählen hoch; die Zahl des Verlierers wird zum Schaden */
+.duel-score { display: flex; min-height: 1.15em; margin-top: 2px; font-size: clamp(1.7rem, 6.5vw, 2.8rem); line-height: 1; pointer-events: none; }
+.duel-side--right .duel-score { justify-content: flex-end; }
+.duel-score__num {
+  font-weight: 900; font-style: italic; letter-spacing: 0.01em; color: #fff;
+  -webkit-text-stroke: 2px rgba(10, 8, 40, 0.85); paint-order: stroke fill;
+  text-shadow: 0 3px 0 rgba(10, 8, 40, 0.6), 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: color var(--t-med), transform var(--t-med) var(--ease-spring);
+}
+.duel-score.is-counting .duel-score__num { transform: scale(1.04); transform-origin: left bottom; }
+.duel-side--right .duel-score.is-counting .duel-score__num { transform-origin: right bottom; }
+.duel-score.is-win .duel-score__num { color: var(--yellow-400); }
+.duel-score.is-dmg .duel-score__num { color: var(--red-400); }
+.duel-score.is-dmg-pop .duel-score__num { animation: duel-dmg-pop 0.7s var(--ease-spring); }
+@keyframes duel-dmg-pop {
+  0% { transform: scale(0.4); opacity: 0.3; }
+  55% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .duel-score { font-size: clamp(1.2rem, 4.5vw, 1.8rem); }
+  .duel-score__num { -webkit-text-stroke-width: 1.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game--result .game__map { animation: none; }
+  .duel-score.is-counting .duel-score__num, .duel-score.is-dmg-pop .duel-score__num { animation: none; transform: none; }
+}
+/* Im Ergebnis zeigt schon die große Zahl den Schaden – die schwebende Zahl am Balken wäre doppelt. */
+.duel-side:has(.duel-score) .hp-damage { display: none; }

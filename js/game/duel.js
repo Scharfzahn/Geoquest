@@ -161,7 +161,7 @@ function multChip(mult, mine) {
 }
 
 /** Eine Seite im HP-Kopf. `done(p)`: hat diese Person schon getippt? */
-function side(sd, { hp, max, right, meId, mult = null, done: doneFn = null }) {
+function side(sd, { hp, max, right, meId, mult = null, done: doneFn = null, score = null }) {
   const status = !!doneFn;
   const done = doneFn ?? (() => false);
   const isMine = sd.key === 'me';
@@ -175,6 +175,7 @@ function side(sd, { hp, max, right, meId, mult = null, done: doneFn = null }) {
           <span class="duel-team__members">${sd.members.map((p) => memberAvatar(p, { meId, done: done(p), status, ring: p.user_id === meId ? 'green' : '' }))}</span>
         </div>
         ${hpBar({ side: right ? 'right' : 'left', id: barId, hp, max })}
+        ${scoreTag(sd, score)}
       </div>`;
   }
   const p = sd.lead;
@@ -191,14 +192,21 @@ function side(sd, { hp, max, right, meId, mult = null, done: doneFn = null }) {
         ${multChip(mult, isMine)}
       </div>
       ${hpBar({ side: right ? 'right' : 'left', id: barId, hp, max })}
+      ${scoreTag(sd, score)}
     </div>`;
+}
+
+/** Große Rundenpunktzahl unter dem HP-Balken (nur im Ergebnis): zählt hoch, beim Treffer wird die Zahl des Verlierers zum Schaden. */
+function scoreTag(sd, score) {
+  if (score == null) return '';
+  return html`<div class="duel-score" data-score-side="${sd.key}" data-to="${score}" aria-hidden="true"><span class="duel-score__num num">0</span></div>`;
 }
 
 /**
  * Kopf mit beiden HP-Balken (ich links, Gegner rechts), dazwischen der Multiplikator der Runde.
  * `hp`: optional { [user_id]: Wert } (z. B. HP vor der Runde im Ergebnis), sonst game_players.hp.
  */
-export function duelHudMarkup(st, round, meId, { hp = {}, countdown = true } = {}) {
+export function duelHudMarkup(st, round, meId, { hp = {}, countdown = true, scores = null } = {}) {
   const { me, opp } = duelSides(st, meId);
   if (!me || !opp) return '';
   const max = startHp(st);
@@ -207,11 +215,11 @@ export function duelHudMarkup(st, round, meId, { hp = {}, countdown = true } = {
   return html`
     <div class="duel-top ${me.isTeam ? 'duel-top--teams' : ''}" id="duel">
       <div class="duel-hud">
-        ${side(me, { hp: hpOf(me), max, right: false, meId, done, mult: sideMult(st, me, round) })}
+        ${side(me, { hp: hpOf(me), max, right: false, meId, done, mult: sideMult(st, me, round), score: scores?.me ?? null })}
         <div class="mult-badge" id="duel-mult" data-level="1" title="Runde ${round?.round_no ?? ''}">
           <span class="mult-badge__label">Runde</span><span class="mult-badge__value">${round?.round_no ?? ''}</span>
         </div>
-        ${side(opp, { hp: hpOf(opp), max, right: true, meId, done, mult: sideMult(st, opp, round) })}
+        ${side(opp, { hp: hpOf(opp), max, right: true, meId, done, mult: sideMult(st, opp, round), score: scores?.opp ?? null })}
       </div>
       ${countdown ? html`
         <div class="duel-countdown" id="duel-cd" hidden>
@@ -395,6 +403,24 @@ export function duelResultMarkup(st, round, meId) {
   return { title, body };
 }
 
+/** Rundenpunkte beider Seiten (bester Tipp der Seite) – für die großen Zahlen im Ergebnis. */
+export function roundScores(st, round, meId) {
+  const d = roundDamage(st, round, meId);
+  return { me: d.bm?.g.score ?? 0, opp: d.bo?.g.score ?? 0 };
+}
+
+/** Große Punktzahlen beider Seiten gleichzeitig hochzählen (zusammen mit Karte und Punkte-Balken). */
+export async function playScores(root) {
+  const tags = [...root.querySelectorAll('.duel-score')];
+  if (!tags.length) return;
+  const long = prefersReducedMotion() ? 0 : 1500;
+  await Promise.all(tags.map((t) => {
+    t.classList.add('is-counting');
+    return countUp(t.querySelector('.duel-score__num'), Number(t.dataset.to), { duration: long });
+  }));
+  tags.forEach((t) => t.classList.remove('is-counting'));
+}
+
 /**
  * Treffer-Animation im HP-Kopf: Balken des Verlierers sinkt (Geister-Segment), Schadenszahl, Wackeln;
  * trifft es mich, blitzt der Bildschirm rot. Löst auf, wenn alles durch ist.
@@ -403,6 +429,16 @@ export async function playHit(root, st, round, meId) {
   const d = roundDamage(st, round, meId);
   const calc = $('#duel-calc', root);
   if (calc) calc.classList.add('is-shown');
+  if (!prefersReducedMotion()) await sleep(450); // die fertigen Punktzahlen kurz stehen lassen
+  // Große Zahlen: Der Gewinner leuchtet, die Zahl des Verlierers wird zum Schaden („−244“), dann leert sich sein Balken
+  const winTag = d.loser && root.querySelector(`.duel-score[data-score-side="${d.loser.key === 'me' ? 'opp' : 'me'}"]`);
+  const loseTag = d.loser && root.querySelector(`.duel-score[data-score-side="${d.loser.key}"]`);
+  winTag?.classList.add('is-win');
+  if (loseTag && d.dmg) {
+    loseTag.classList.add('is-dmg');
+    loseTag.querySelector('.duel-score__num').textContent = `−${fmtNum(d.dmg)}`;
+    replayClass(loseTag, 'is-dmg-pop');
+  }
   if (!d.loser || !d.dmg) return;
   const bar = $(d.loser.key === 'me' ? '#hp-me' : '#hp-opp', root);
   if (!bar) return;

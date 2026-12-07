@@ -101,8 +101,8 @@ function tone(c, { freq, to, type = 'sine', at = 0, dur = 0.15, vol = 0.5, attac
   osc.stop(t + dur + 0.02);
 }
 
-/** Rauschen durch einen Tiefpass (Aufprall, Wusch). */
-function noise(c, { at = 0, dur = 0.25, vol = 0.5, freq = 800, to }) {
+/** Rauschen durch einen Tief-/Hochpass (Aufprall, Wusch, Klick). */
+function noise(c, { at = 0, dur = 0.25, vol = 0.5, freq = 800, to, filter = 'lowpass' }) {
   if (!noiseBuf) {
     noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -112,7 +112,7 @@ function noise(c, { at = 0, dur = 0.25, vol = 0.5, freq = 800, to }) {
   const src = c.createBufferSource();
   src.buffer = noiseBuf;
   const f = c.createBiquadFilter();
-  f.type = 'lowpass';
+  f.type = filter;
   f.frequency.setValueAtTime(freq, t);
   if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
   const g = c.createGain();
@@ -137,27 +137,20 @@ const SOUNDS = {
     [523, 659, 784].forEach((f, i) => tone(c, { freq: f, type: 'triangle', at: 0.18 + i * 0.07, dur: 0.35, vol: 0.22 }));
   },
   /**
-   * Countdown (ähnlich dem „Piep“ im Duell-Countdown anderer Geo-Spiele, aber selbst gebaut):
-   * jede Sekunde ein heller, runder Piep (Sinus + Oberton, kurzer Anschlag), je näher das Ende, desto höher.
-   * `n` = verbleibende Sekunden (1 = letzte).
+   * Countdown-Tick, einmal pro Sekunde, immer gleich (kein Hochziehen, kein Doppelton): ein trockener Klick mit
+   * kurzem dumpfem Anschlag und einem leisen, metallischen Nachklang (unharmonische Obertöne um 1,8 / 2,65 / 3,55 / 4,6 kHz,
+   * ~0,4 s). Nach einem Vergleich mit einer Aufnahme eines Duell-Countdowns anderer Geo-Spiele nachgebaut (nichts kopiert).
+   * `n` = verbleibende Sekunden; in den letzten drei etwas kräftiger.
    */
   tick(c, n = 10) {
-    const f = 880 + (10 - Math.min(10, n)) * 22; // 880 Hz → ~1080 Hz
-    tone(c, { freq: f, dur: 0.11, vol: 0.5, attack: 0.003 });
-    tone(c, { freq: f * 2, dur: 0.07, vol: 0.14, attack: 0.002 });
+    const k = n <= 3 ? 1 : 0.75;
+    noise(c, { dur: 0.012, vol: 0.5 * k, freq: 1800, filter: 'highpass' });
+    tone(c, { freq: 190, to: 95, dur: 0.05, vol: 0.45 * k, attack: 0.002 });
+    [[1800, 0.3], [2650, 0.22], [3550, 0.14], [4600, 0.08]].forEach(([f, v], i) => {
+      tone(c, { freq: f, dur: 0.42 - i * 0.06, vol: v * k, attack: 0.002 });
+    });
   },
-  /** Letzte drei Sekunden: dringlicher – Doppel-Piep, die letzte Sekunde als langer, hoher Ton. */
-  tickHigh(c, n = 3) {
-    const f = 1320;
-    if (n <= 1) {
-      tone(c, { freq: 1760, dur: 0.38, vol: 0.5, attack: 0.004 });
-      tone(c, { freq: 3520, dur: 0.2, vol: 0.14, attack: 0.003 });
-      return;
-    }
-    tone(c, { freq: f, dur: 0.09, vol: 0.5, attack: 0.003 });
-    tone(c, { freq: f, at: 0.14, dur: 0.09, vol: 0.5, attack: 0.003 });
-    tone(c, { freq: f * 2, dur: 0.06, vol: 0.12, attack: 0.002 });
-  },
+  tickHigh(c, n = 3) { SOUNDS.tick(c, n); },
   /** Gegner hat getippt – Countdown läuft: Alarm. */
   alarm(c) {
     [0, 0.16].forEach((at) => {
@@ -165,8 +158,13 @@ const SOUNDS = {
       tone(c, { freq: 660, type: 'sawtooth', at: at + 0.08, dur: 0.1, vol: 0.12 });
     });
   },
-  /** Zeit abgelaufen: tiefer Summer. */
-  timeUp(c) { tone(c, { freq: 240, to: 110, type: 'sawtooth', dur: 0.55, vol: 0.25 }); },
+  /** Zeit abgelaufen: heller Glockenschlag (Obertöne ~1,65 / 2,5 / 3,3 / 4,2 kHz, klingt ~1,5 s aus) auf einem Klick. */
+  timeUp(c) {
+    noise(c, { dur: 0.015, vol: 0.5, freq: 1500, filter: 'highpass' });
+    [[1650, 0.45, 1.6], [2500, 0.3, 1.2], [3300, 0.22, 0.9], [4200, 0.14, 0.6], [830, 0.25, 1.4]].forEach(([f, v, d]) => {
+      tone(c, { freq: f, dur: d, vol: v, attack: 0.002 });
+    });
+  },
   /** Echter Ort erscheint (Flagge fällt). */
   reveal(c) { noise(c, { dur: 0.18, vol: 0.25, freq: 500, to: 120 }); tone(c, { freq: 180, to: 90, dur: 0.18, vol: 0.4 }); },
   /** Punkte-Balken: Aufwärts-Glissando, Höhe je nach Ergebnis (0–1), am Ende ein Klang. */

@@ -46,9 +46,12 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
   bounds.extend(target);
   if (mine) bounds.extend(mine);
   others.forEach((o) => bounds.extend(o));
-  if (mine || others.length) {
+  // Kamera: erst weit weg (Überblick), die Pins fallen ein, dann Stufe für Stufe näher heran (wie im Vorbild).
+  const hasPoints = !!(mine || others.length);
+  let idle = Promise.resolve();
+  if (hasPoints) {
     map.fitBounds(bounds, { top: padTop, left: 48, right: 48, bottom: padBottom + 32 });
-    maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 15) map.setZoom(15); });
+    idle = new Promise((resolve) => maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 15) map.setZoom(15); resolve(); }));
   } else {
     map.setZoom(5);
   }
@@ -61,6 +64,23 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
 
   async function play() {
     const step = reduced ? 0 : 1;
+
+    // Endansicht merken, dann auf eine weiter entfernte Startansicht zurückgehen (bis zu 3 Zoomstufen)
+    let finalZoom = null;
+    let startZoom = null;
+    if (hasPoints && !reduced) {
+      await Promise.race([idle, sleep(1500)]);
+      if (dead) return;
+      const center = map.getCenter();
+      finalZoom = map.getZoom();
+      startZoom = Math.max(2, finalZoom - 3);
+      if (center && finalZoom - startZoom >= 1) {
+        map.setZoom(startZoom);
+        map.setCenter(center);
+      } else {
+        startZoom = null;
+      }
+    }
     await sleep(step * 350);
     if (dead) return;
 
@@ -75,6 +95,18 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
       add(mine, toEl(html`<div class="pin pin--me is-drop">${icon('pin')}<span class="pin__label">Du</span></div>`), 6);
       await sleep(step * 550);
       if (dead) return;
+    }
+
+    // Kamera zoomt auf den Ausschnitt heran (jede Stufe animiert Google selbst)
+    if (startZoom != null) {
+      for (let z = startZoom + 1; z <= finalZoom; z++) {
+        map.setZoom(z);
+        await sleep(z < finalZoom ? 330 : 450);
+        if (dead) return;
+      }
+    }
+
+    if (mine) {
       // Linie vom Tipp zum Ziel zeichnen
       line = new maps.Polyline({
         map,

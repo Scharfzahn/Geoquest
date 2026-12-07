@@ -472,3 +472,26 @@ Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildsch
 - Getestet (Playwright, Handy-Kontext mit Touch, Test-Seite mit echtem `AudioContext` und Zähler für Oszillatoren; Skript nicht im Repo): vor der ersten Geste kein Kontext/kein Ton und keine Konsolenwarnung,
   nach Tap `running`, Ton-Knopf schaltet stumm/an mit Hörprobe, `tick`/`tickHigh`/`alarm` erzeugen je die erwartete Zahl Töne. Spielansicht nur per Syntaxprüfung (Mocks aus früheren Schritten liegen nicht mehr vor).
 
+
+## Nachtrag: Countdown nach Vorbild-Video, Ergebnis-Animationen (07.12., 2. Runde)
+
+Noah hat ein Video eines Duell-Rundenendes (Streamer-Aufnahme, 25 s, Ton + Bild) geschickt: „Ton so in der Art, und mehr Animationen mit Karte und Schaden“.
+Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – Töne selbst synthetisiert, Animationen eigene Umsetzung des Ablaufs.
+
+- **Was das Video zeigt:** Countdown **jede Sekunde ein Tick, immer gleich** (kein Hochziehen, kein Doppel-Piep, kein Alarm beim Start): trockener Klick + kurzer Anschlag + leiser, metallischer Nachklang
+  (Obertöne um 1,8 / 2,65 / 3,55 / 4,6 kHz, ~0,4–0,8 s); Tick läuft die ganze Countdown-Zeit (im Video ~15–18 s), roter Rand fängt früh und schwach an. Bei 0: **heller Glockenschlag** (~1,65 / 2,5 / 3,3 / 4,2 kHz, ~1,5–2 s).
+  Danach: Street View blendet zur Karte, Karte startet **weit weg**, Pins erscheinen nacheinander, Kamera **zoomt stufenweise heran**, gestrichelte Linie zum echten Ort; oben zählen **zwei große Punktzahlen** hoch
+  (links ich, rechts Gegner) – die Zahl des Verlierers wird zum **Schaden** („244“ = Differenz × Multiplikator), danach leert sich der HP-Balken.
+- **Ton (`js/ui/sound.js`):** `tick(c, n)` neu (Klick = Hochpass-Rauschen 12 ms, Anschlag 190→95 Hz, vier Sinus-Partiale; in den letzten 3 s etwas lauter), `tickHigh` ruft nur noch `tick`, `timeUp` = Glockenschlag
+  (vorher tiefer Summer). Der Alarm-Ton beim Duell-Countdown-Start entfällt (`alarm` bleibt als Funktion, wird nicht mehr gespielt). `noise()` hat jetzt `filter: 'lowpass'|'highpass'`.
+  `DANGER_MS` (Ticken + roter Rand) von 10 s auf **15 s** (= ganzer Duell-Countdown); die Randstärke wächst weiter linear von 0 → 1.
+- **Karte (`js/game/result-map.js`):** nach `fitBounds` wird die Endansicht gemerkt, die Karte geht bis 3 Zoomstufen zurück (Überblick), Pins fallen ein (Gegner/andere, dann ich), dann **Zoom Stufe für Stufe**
+  (330 ms je Stufe, Google animiert jede Stufe selbst; **kein mapId** nötig, deshalb keine fließende Bruchzoom-Fahrt), dann Linie, zuletzt die Flagge. Gesamt ~3,4 s (vorher ~2,3 s). `prefers-reduced-motion`: sofort Endansicht.
+  Ohne Tipp: wie bisher nur Ziel. `css/game.css`: `.game--result .game__map` blendet mit leichtem Zoom/Unschärfe ein (`result-map-in`, 0,7 s) statt harter Schnitt.
+- **Duell-Schaden (`js/game/duel.js`, `css/game.css` Ende):** `duelHudMarkup(..., { scores })` + `scoreTag` → `.duel-score` unter jedem HP-Balken (große weiße Kursivzahl mit dunklem Rand). `roundScores(st, round, meId)`,
+  `playScores(root)` zählt beide Zahlen 1,5 s hoch (läuft parallel zum Punkte-Balken, `revealScores` in `views/game.js`); danach in `playHit` 450 ms Pause, Gewinnerzahl gelb (`.is-win`), Verliererzahl wird zu „−Schaden“ in Rot
+  mit Pop (`.is-dmg`, `.is-dmg-pop`), dann HP-Balken wie bisher. Die schwebende Zahl am Balken (`.hp-damage`) ist dort ausgeblendet (wäre doppelt). Team-Duell: Zahl = Teamwert (bester Tipp).
+- **Getestet** (Playwright, Test-Seiten mit Mock-`google.maps` bzw. Mock-Spielstand, nicht im Repo): Kamera-Reihenfolge und Zeiten (Überblick → Pins → Zoom 4→7 → Linie → Flagge → `done`; reduziert: sofort; ohne Tipp), große Zahlen
+  (Zählen, Gewinner/Verlierer, Unentschieden = keine Schadenszahl, Gewinn), 390/1280/740×360/360 reduziert ohne seitliches Scrollen und Konsolenfehler, Tick/Glocke erzeugen je 5 Oszillatoren. **Nicht** getestet: komplette
+  Spielansicht gegen Supabase-Mock (liegt nicht mehr vor), echter Google-Maps-Zoom (Animation der Stufen), Klang auf echten Geräten.
+
