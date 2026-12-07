@@ -4,6 +4,7 @@
 
 import { html, fmtNum } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { soundToggleMarkup } from '../ui/sound.js';
 
 /** 125000 ms → „2:05“ (aufgerundet, damit „0:00“ erst bei Ablauf erscheint). */
 export function fmtClock(ms) {
@@ -40,6 +41,7 @@ export function hudMarkup({ roundNo, total, score, current, doneUpTo, pts, timer
       ${total > 0 && total <= 10 ? html`<div class="game__hud-center">${roundBar({ total, current, doneUpTo, pts })}</div>` : html`<div class="game__hud-center"></div>`}
       <div class="game__hud-side game__hud-side--end">
         ${timer ? html`<span class="timer" id="timer" role="timer" aria-label="Verbleibende Zeit">${icon('clock')}<span id="timer-text">–:––</span></span>` : ''}
+        ${soundToggleMarkup('btn btn--ghost btn--icon btn--round game__sound')}
         <button class="btn btn--ghost btn--icon btn--round game__exit" type="button" id="btn-exit" aria-label="Spiel verlassen">${icon('close')}</button>
       </div>
     </header>`;

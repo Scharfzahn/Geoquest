@@ -14,6 +14,7 @@ import { avatar } from '../ui/avatar.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { animateScore, countUp } from '../ui/motion.js';
+import { play, soundToggleMarkup } from '../ui/sound.js';
 import { rpc } from '../api.js';
 import { getAuth } from '../auth.js';
 import { navigate } from '../router.js';
@@ -43,6 +44,8 @@ export const chrome = 'game';
  * an und löst die Runde erst 2 s nach Ablauf auf. Ohne Pin gibt es 0 Punkte.
  */
 const AUTO_SUBMIT_PIN_ON_TIMEOUT = true;
+/** Ab so vielen Millisekunden Restzeit (ohne eigenen Tipp) wird der Rand rot und es tickt. */
+const DANGER_MS = 10000;
 
 const DUEL_NEXT_DELAY_MS = 4000; // advance_round im Duell: frühestens 4 s nach der Auflösung (prüft der Server)
 /**
@@ -262,6 +265,14 @@ class GameView {
 
   myTotal() { return this.st.players.find((p) => p.user_id === this.me)?.total_score ?? 0; }
 
+  /** Habe ich (bzw. mein Team) das Party-Spiel gewonnen? Solo zählt nicht. */
+  isMyWin() {
+    const { game, players } = this.st;
+    if (players.length < 2) return false;
+    if (game.winner_team) return players.find((p) => p.user_id === this.me)?.team === game.winner_team;
+    return game.winner_id === this.me;
+  }
+
   bindExit() {
     const btn = $('#btn-exit', this.root);
     if (!btn) return;
@@ -333,6 +344,7 @@ class GameView {
     render(this.root, html`
       <div class="game game--play ${this.duel ? 'game--duel' : ''}" data-state="loading">
         <div class="game__pano" id="pano" role="region" aria-label="Street-View-Bild"></div>
+        <div class="game__danger" id="danger" aria-hidden="true"></div>
         <div class="game__loading" id="pano-loading" role="status"><div class="spinner spinner--lg"></div><span>Ort wird geladen …</span></div>
         ${hudMarkup({ roundNo: round.round_no, total, score: this.myTotal(), current: round.round_no, doneUpTo: round.round_no - 1, pts: pointsByRound(this.st, this.me), timer: timed })}
         ${this.duel ? duelHudMarkup(this.st, round, this.me) : stripMarkup(this.st, round, this.me)}
@@ -341,6 +353,7 @@ class GameView {
             <span class="game__needle" id="needle">${icon('compass-dial')}</span>
           </button>
           <button class="game__tool" type="button" id="btn-start" aria-label="Zurück zum Start" title="Zurück zum Start">${icon('return')}</button>
+          ${soundToggleMarkup('game__tool game__tool--sound')}
         </div>
         <aside class="guess-map" id="guess" data-open="false" data-big="false" aria-label="Rate-Karte">
           <div class="guess-map__panel">
@@ -360,6 +373,7 @@ class GameView {
     this.bindForce();
     this.banner(total ? `Runde ${round.round_no} von ${total}` : `Runde ${round.round_no}`);
     if (this.duel) popMultiplier(this.root);
+    play('round');
     this.startTimer();
     this.updateStrip();
 
@@ -426,6 +440,7 @@ class GameView {
     const live = $('#gm-live', this.root);
     this.parts.push(this.guessMap.onPin((pin) => {
       this.refreshSubmit();
+      if (pin && !this.submitted && !this.timedOut) play('pin');
       hint.hidden = !!pin || this.submitted;
       if (pin && live) live.textContent = 'Pin gesetzt. Mit „Raten“ bestätigen oder den Pin verschieben.';
     }));
@@ -469,6 +484,8 @@ class GameView {
     try {
       await rpc('submit_guess', { p_round_id: round.id, p_lat: pin.lat, p_lng: pin.lng });
       this.submitted = true;
+      play('guess');
+      this.danger(null);
       this.guessMap.lock();
       this.setGuessOpen?.(false);
       this.updateStrip();
@@ -559,6 +576,7 @@ class GameView {
       $('#timer-text', this.root).textContent = fmtClock(ms);
       el.classList.toggle('is-urgent', ms <= 10000 && ms > 0);
     }
+    this.danger(ms, round);
     if (this.duel) this.updateStrip(); // Countdown nach dem ersten Tipp
     if (ms != null && ms <= 0 && this.timeUpFor !== round.id) {
       this.timeUpFor = round.id;
@@ -566,11 +584,35 @@ class GameView {
     }
   }
 
+  /**
+   * Letzte Sekunden, ohne dass ich getippt habe (z. B. Gegner hat im Duell schon getippt): roter, pulsierender
+   * Rand über dem Bild (wird mit der Zeit stärker) und Ticken je Sekunde. `ms = null` schaltet ab.
+   */
+  danger(ms, round) {
+    const el = $('#danger', this.root);
+    const mine = round && guessOf(this.st, round.id, this.me);
+    const on = ms != null && ms > 0 && ms <= DANGER_MS && !mine && !this.submitted && !this.timedOut;
+    if (el) {
+      el.classList.toggle('is-on', on);
+      if (on) el.style.setProperty('--danger', (1 - ms / DANGER_MS).toFixed(3));
+    }
+    // Countdown nach dem ersten Tipp der anderen (Duell): einmal Alarm
+    if (on && this.duel && round && this.alarmFor !== round.id && ms > DANGER_MS - 1500) {
+      this.alarmFor = round.id;
+      play('alarm');
+    }
+    const secs = on ? Math.ceil(ms / 1000) : null;
+    if (secs != null && secs !== this.lastTick) play(secs <= 3 ? 'tickHigh' : 'tick');
+    this.lastTick = secs;
+  }
+
   /** Zeit um: Pin sperren, Server bitten, die Runde aufzulösen (jeder Mitspieler darf das). */
   async timeUp(round) {
     this.timedOut = true;
+    this.danger(null);
     this.updateStrip();
     const mine = guessOf(this.st, round.id, this.me);
+    if (!mine && !this.submitted) play('timeUp');
     if (!mine && !this.submitted) {
       if (AUTO_SUBMIT_PIN_ON_TIMEOUT && this.guessMap?.pin) {
         const pin = this.guessMap.pin;
@@ -702,6 +744,7 @@ class GameView {
     $('.game--result', this.root).dataset.state = 'ready';
     await rm.done;
     if (token !== this.token || this.dead) return;
+    play('reveal');
     this.revealScores(token, roundScore, myTotal);
   }
 
@@ -736,6 +779,7 @@ class GameView {
   async scoreAnimation(roundScore, myTotal) {
     const bar = $('#score-bar', this.root);
     if (!bar) return;
+    play('score', roundScore / MAX_POINTS_PER_ROUND);
     await animateScore(bar, roundScore, MAX_POINTS_PER_ROUND);
     const total = $('#result-total', this.root);
     if (total) countUp(total, myTotal, { from: myTotal - roundScore, duration: 600 });
@@ -903,6 +947,7 @@ class GameView {
     if (this.duel) {
       render(this.root, duelFinalMarkup(this.st, this.me));
       animateDuelFinal(this.root, this.st, this.me);
+      play($('.game--duel-final', this.root)?.classList.contains('is-won') ? 'win' : 'lose');
       this.focusHeading();
       const btn = $('#btn-rematch', this.root);
       if (btn) btn.addEventListener('click', () => this.rematch(btn));
@@ -910,6 +955,7 @@ class GameView {
     }
     render(this.root, finalMarkup(this.st, this.me));
     animateFinal(this.root);
+    play(this.isMyWin() ? 'win' : 'finish');
     this.focusHeading();
   }
 

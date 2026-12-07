@@ -436,3 +436,18 @@ Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildsch
   Team-Duell: Zeile 1 Teamname + Schild, Zeile 2 Mitglieder (vorher rutschte das Schild je nach Namenslänge in eine andere Zeile); „(dein Team)“ im HP-Kopf nur für Screenreader.
 - „Bewegen geht nicht“: laut Noah (06.12.) geht es jetzt – vermutlich durch die Panorama-Auswahl mit `links` in `js/location.js` (Commit 652eb76). Erledigt; falls es wieder auftritt: Gerät, Browser, Modus, Einstellung „Bewegen“ erfragen.
 
+
+## Nachtrag: Soundeffekte und rote Überlagerung (letzte Sekunden)
+
+- **`js/ui/sound.js`** – alle Töne werden per Web Audio **im Browser erzeugt** (keine Audiodateien → keine Fremdlizenz). `play(name, …)`:
+  `pin`, `guess`, `round`, `tick`/`tickHigh`, `alarm` (Duell: Gegner hat getippt), `timeUp`, `reveal` (Flagge fällt), `score(frac 0–1)`,
+  `hit(meGetroffen)`, `win`, `lose`, `finish`. Der AudioContext entsteht erst bei der ersten Geste (`pointerdown`/`keydown`, Listener global,
+  deshalb wird das Modul in `main.js` importiert); Töne davor werden verworfen – keine Konsolenwarnung.
+  **Ton an/aus:** jeder Knopf mit `[data-sound-toggle]` (`soundToggleMarkup(cls)`), Zustand `localStorage['geoquest:sound'] = 'on'|'off'`;
+  Icons `sound`/`sound-off` im Sprite. Knopf im HUD neben „Spiel verlassen“; auf ≤ 420 px während der Runde stattdessen links unter Kompass/Start.
+- Einbau: `views/game.js` (Rundenstart, Pin, Tipp, Ticken, Zeit um, Ergebnis, Endabrechnung `win`/`finish` über `isMyWin()`), `game/duel.js` (`playHit`), Duell-Ende `win`/`lose`.
+- **Rote Überlagerung** `.game__danger` (über dem Bild, unter HUD und Rate-Karte, `pointer-events: none`): an, solange ich **nicht** getippt habe und
+  höchstens `DANGER_MS` (10 s) übrig sind – im Duell also sobald der Gegner getippt hat und der 15-s-Countdown unter 10 s fällt, sonst in den letzten
+  10 s des Zeitlimits. Stärke über `--danger` (0→1), pulsiert (bei `prefers-reduced-motion` statisch); dazu Ticken je Sekunde (ab 3 s höher). Logik in `GameView.danger()`.
+- Getestet (Playwright, Mocks): Duell 360 px gegen Desktop – Töne werden erzeugt, Überlagerung nur beim, der noch nicht getippt hat, verschwindet nach dem Tipp,
+  Stumm-Zustand bleibt über Runden erhalten; Rundgang in allen Größen ohne seitliches Scrollen/Konsolenfehler. Auf echten Geräten noch nicht angehört (iOS: Ton erst nach dem ersten Tippen).

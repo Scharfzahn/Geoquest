@@ -709,3 +709,26 @@
   .duel-top:not(.duel-top--static) .duel-hud > .mult-badge { display: none; }
 }
 .duel-calc__note { display: block; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); font-weight: 700; }
+
+/* ───────────────────────── Letzte Sekunden: rote Überlagerung ─────────────────────────
+   Über dem Street-View-Bild, unter HUD und Rate-Karte (die bleibt klar). Stärke über --danger (0 → 1). */
+.game__danger {
+  --danger: 0;
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  opacity: 0; transition: opacity 0.4s ease;
+  box-shadow: inset 0 0 calc(60px + 90px * var(--danger)) calc(10px + 40px * var(--danger)) rgba(229, 72, 77, 0.85);
+  background: radial-gradient(ellipse at center, transparent calc(62% - 22% * var(--danger)), rgba(143, 31, 37, calc(0.15 + 0.3 * var(--danger))) 100%);
+}
+.game__danger.is-on { opacity: calc(0.55 + 0.45 * var(--danger)); animation: danger-pulse 1s ease-in-out infinite; }
+@keyframes danger-pulse { 50% { filter: brightness(1.35) saturate(1.3); } }
+@media (prefers-reduced-motion: reduce) {
+  .game__danger.is-on { animation: none; }
+}
+
+/* Ton-Knopf: im HUD; auf schmalen Handys während der Runde stattdessen links unter Kompass/Start
+   (sonst bricht die linke HUD-Seite in zwei Zeilen um). */
+.game__tool--sound { display: none; }
+@media (max-width: 420px) {
+  .game--play .game__sound { display: none; }
+  .game--play .game__tool--sound { display: grid; }
+}

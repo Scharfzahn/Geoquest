@@ -110,6 +110,16 @@
   <symbol id="i-close" viewBox="0 0 24 24">
     <path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/>
   </symbol>
+  <!-- Lautsprecher (Ton an) -->
+  <symbol id="i-sound" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 9.2h3.4L12 5v14l-4.6-4.2H4z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M15.4 9a4.3 4.3 0 0 1 0 6M18 6.4a8 8 0 0 1 0 11.2"/>
+  </symbol>
+  <!-- Lautsprecher durchgestrichen (Ton aus) -->
+  <symbol id="i-sound-off" viewBox="0 0 24 24">
+    <path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4 9.2h3.4L12 5v14l-4.6-4.2H4z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>
+  </symbol>
   <!-- Link (Einladungslink) -->
   <symbol id="i-link" viewBox="0 0 24 24">
     <path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" d="M10 14a4.500 4.500 0 0 0 6.400 0l3.200-3.200a4.500 4.500 0 0 0-6.400-6.400l-1.200 1.200M14 10a4.500 4.500 0 0 0-6.400 0l-3.200 3.200a4.500 4.500 0 0 0 6.400 6.400l1.200-1.200"/>

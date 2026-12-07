@@ -8,6 +8,7 @@ import { startRouter, currentPath } from './router.js';
 import { initAuth } from './auth.js';
 import { initMenu } from './ui/menu.js';
 import { initHeaderUser } from './ui/header-user.js';
+import './ui/sound.js'; // Ton freischalten, sobald irgendwo geklickt/getippt wird
 
 // Quellcode-Link (AGPL §13) überall aus einer Quelle setzen
 document.querySelectorAll('[data-repo-link]').forEach((a) => { a.href = CONFIG.repoUrl; });

@@ -19,6 +19,7 @@ import { fmtDistance } from '../maps.js';
 import { guessOf } from '../game-state.js';
 import { lineChart } from './final.js';
 import { hasTeams, teamInfo, teamStyle, isActive } from '../teams.js';
+import { play } from '../ui/sound.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -406,6 +407,7 @@ export async function playHit(root, st, round, meId) {
   const bar = $(d.loser.key === 'me' ? '#hp-me' : '#hp-opp', root);
   if (!bar) return;
   damage(bar, d.dmg, startHp(st));
+  play('hit', d.loser.key === 'me');
   const sideEl = bar.closest('.duel-side');
   if (sideEl) replayClass(sideEl, 'is-hit');
   if (Number(bar.dataset.hp) <= 0) sideEl?.classList.add('is-ko');
