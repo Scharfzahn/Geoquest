@@ -13,6 +13,9 @@ export const CONFIG = Object.freeze({
   // Google Maps JavaScript API (Street View + Karte). TODO(Noah): Key eintragen und in der
   // Google Cloud Console per HTTP-Referrer auf die Pages-Adresse beschränken.
   googleMapsKey: 'AIzaSyDkyZKdOydGost0Zjy04UYRWlDxIkGYoJk',
+  // Optional: Karten-ID (Google Cloud Console → Google Maps Platform → Map Management, Typ JavaScript, Rendering „Vektor“).
+  // Mit ID fährt die Kamera in der Ergebnis-Karte stufenlos; leer lassen = Rasterkarte, Zoom in ganzen Stufen.
+  googleMapId: '',
 
   // Schulplaner (zweiter Login-Weg): Adresse des Raspberry-Pi-Servers.
   schulplanerUrl: 'https://schulplaner.cyou',

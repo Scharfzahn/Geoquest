@@ -506,3 +506,17 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
 - **Offen:** „Animation cleaner“ ist noch nicht konkretisiert (Ergebnis-Übergang? Treffer? Karte?) – bei Noah nachfragen. Fließender Kamera-Zoom bräuchte eine Vektor-Karten-ID (`googleMapId` in `js/config.js`, Rückfall = Zoomstufen); Noah hat sich dazu noch nicht entschieden.
 - Getestet: Handy-Kontext, `gong` erzeugt 7 Oszillatoren, alle Töne ohne Konsolenfehler; Zusammenspiel in der Spielansicht nur per Syntaxprüfung.
 
+
+## Nachtrag: Kamerafahrt im Ergebnis wie im Vorbild (07.12., 4. Runde)
+
+- Noah meinte mit „cleaner“ die **Kamera**: Video noch einmal Bild für Bild (10 fps) angesehen. Ablauf im Vorbild: Street-View-Bild des echten Ortes blendet zur Karte (Zoom ~5, Überblick über die Tipps), Pins fallen nacheinander ein
+  (Gegner rot, eigene blau), dann **zoomt die Kamera stufenlos auf den eigenen Tipp heran** und **fährt entlang der gestrichelten Linie zum echten Ort** (schwarzer Pin), während die Punktzahlen hochzählen;
+  am Ende (Zoom ~7) bleiben Tipp und Ort im Bild stehen. Die Karte bleibt danach ruhig.
+- **Umsetzung (`js/game/result-map.js`, neu aufgebaut):** Schlüsselbilder Start (Endansicht −2 Zoomstufen) → Pins fallen → **Nahaufnahme meines Tipps** (Zoom = Endzoom − 0,3, Mittelpunkt = Tipp plus derselbe Versatz wie in der Endansicht,
+  damit HP-Kopf/Ergebnis-Karte nichts verdecken; 1,1 s) → **Fahrt zur Endansicht** (1,2 s) **gleichzeitig mit dem Linienzeichnen** (1,1 s) → Flagge fällt. Gesamt ~3,7 s. Ohne eigenen Tipp: nur Fahrt/Flagge. `prefers-reduced-motion`: sofort Endansicht.
+  Zwei Wege: **mit Vektor-Karten-ID** (`CONFIG.googleMapId` in `js/config.js`, Option `mapId` von `createResultMap`) fährt die Kamera **stufenlos** per `map.moveCamera` je Bild (Ease-In-Out, Zoom und Mittelpunkt interpoliert);
+  **ohne ID** (Standard, jetzt leer) bleibt es bei der Rasterkarte: `panTo` + ganze Zoomstufen (Google animiert jede Stufe).
+- **Noah muss für die stufenlose Fahrt** eine Karten-ID anlegen: Google Cloud Console → Google Maps Platform → Map Management → Karten-ID erstellen (Kartentyp JavaScript, Rendering **Vektor**) und in `js/config.js` bei `googleMapId` eintragen.
+  Nur die Ergebnis-Karte nutzt sie (Rate-Karte/Street View unverändert). Vektorkarten brauchen WebGL; der Stil kommt dann aus dem Cloud-Stil der ID. Nicht gegen die echte API getestet (eigene `htmlMarker` sollten laufen).
+- Getestet (Playwright, Mock-`google.maps` mit `moveCamera`/`panTo`): Reihenfolge Pins → Nahaufnahme (panTo/Zoom bzw. moveCamera) → Fahrt + Linie → Flagge → `done`, 140 Kamera-Bilder mit Zoom 5 → 7, reduziert sofort, ohne Tipp nur Flagge. Echte Google-Karte: nicht getestet.
+

@@ -1,11 +1,17 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Geoquest – Ergebniskarte: echter Ort, eigener Tipp (und die der anderen), Linie zeichnet sich.
+//
+// Kamerafahrt (Ablauf wie im Vorbild): Überblick über die Tipps → Pins fallen ein → Kamera zoomt auf MEINEN Tipp →
+// fährt entlang der Linie zum echten Ort, bis Tipp und Ort im Bild sind → Flagge fällt.
+// Mit einer Vektor-Karten-ID (CONFIG.googleMapId) läuft die Fahrt stufenlos (map.moveCamera pro Bild);
+// ohne sie (Rasterkarte, nur ganze Zoomstufen) in Stufen mit panTo/setZoom.
 
 import { htmlMarker } from '../maps.js';
 import { toEl, html } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { prefersReducedMotion } from '../ui/motion.js';
+import { CONFIG } from '../config.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,7 +27,7 @@ function hue(name) {
  * @param {{ target:{lat,lng}, mine:{lat,lng}|null, others:Array<{lat,lng,name}>, padBottom:number, padTop?:number }} data
  * @returns {{ map, done: Promise<void>, destroy() }}
  */
-export function createResultMap(el, maps, { target, mine, others = [], padBottom = 0, padTop = 96 }) {
+export function createResultMap(el, maps, { target, mine, others = [], padBottom = 0, padTop = 96, mapId = CONFIG.googleMapId || '' }) {
   const reduced = prefersReducedMotion();
   const map = new maps.Map(el, {
     center: target,
@@ -35,7 +41,10 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
     gestureHandling: 'greedy',
     keyboardShortcuts: false,
     backgroundColor: '#12123a',
+    ...(mapId ? { mapId } : {}),
   });
+  // Stufenlose Kamerafahrt nur mit Vektorkarte (mapId) und moveCamera
+  const smooth = !!mapId && typeof map.moveCamera === 'function';
   const Marker = htmlMarker();
   const added = [];
   let line = null;
@@ -62,29 +71,85 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
     return m;
   };
 
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  /** Kamera zu {center, zoom} fahren (stufenlos mit Vektorkarte, sonst über panTo/ganze Zoomstufen). */
+  async function fly(to, ms, from) {
+    if (dead) return;
+    if (!smooth) {
+      if (to.center) map.panTo(to.center);
+      map.setZoom(Math.round(to.zoom));
+      await sleep(ms);
+      return;
+    }
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const frame = (now) => {
+        if (dead) return resolve();
+        const p = Math.min(1, (now - t0) / ms);
+        const e = ease(p);
+        map.moveCamera({
+          center: { lat: from.center.lat + (to.center.lat - from.center.lat) * e, lng: from.center.lng + (to.center.lng - from.center.lng) * e },
+          zoom: from.zoom + (to.zoom - from.zoom) * e,
+        });
+        if (p < 1) requestAnimationFrame(frame); else resolve();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
+  const camNow = () => {
+    const c = map.getCenter();
+    return { center: { lat: typeof c.lat === 'function' ? c.lat() : c.lat, lng: typeof c.lng === 'function' ? c.lng() : c.lng }, zoom: map.getZoom() };
+  };
+
+  /** Linie vom Tipp zum Ziel wachsen lassen (parallel zur Kamera). */
+  async function drawLine(ms) {
+    line = new maps.Polyline({
+      map,
+      path: [mine, mine],
+      geodesic: false,
+      strokeOpacity: 0,
+      strokeWeight: 3,
+      strokeColor: '#fed843',
+      icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: '#fed843', scale: 3 }, offset: '0', repeat: '14px' }],
+      zIndex: 2,
+    });
+    if (reduced) { line.setPath([mine, target]); return; }
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const frame = (now) => {
+        if (dead) return resolve();
+        const p = Math.min(1, (now - t0) / ms);
+        const e = 1 - Math.pow(1 - p, 3);
+        line.setPath([mine, { lat: mine.lat + (target.lat - mine.lat) * e, lng: mine.lng + (target.lng - mine.lng) * e }]);
+        if (p < 1) requestAnimationFrame(frame); else resolve();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
   async function play() {
     const step = reduced ? 0 : 1;
 
-    // Endansicht merken, dann auf eine weiter entfernte Startansicht zurückgehen (bis zu 3 Zoomstufen)
-    let finalZoom = null;
-    let startZoom = null;
+    // Endansicht (alle Punkte im Bild) merken, dann zu einer weiter entfernten Startansicht (2 Stufen) zurückgehen
+    let finalView = null;
+    let startView = null;
     if (hasPoints && !reduced) {
       await Promise.race([idle, sleep(1500)]);
       if (dead) return;
-      const center = map.getCenter();
-      finalZoom = map.getZoom();
-      startZoom = Math.max(2, finalZoom - 3);
-      if (center && finalZoom - startZoom >= 1) {
-        map.setZoom(startZoom);
-        map.setCenter(center);
-      } else {
-        startZoom = null;
+      finalView = camNow();
+      const z0 = Math.max(2, finalView.zoom - 2);
+      if (finalView.zoom - z0 >= 1) {
+        startView = { center: finalView.center, zoom: z0 };
+        map.setZoom(z0);
+        map.setCenter(finalView.center);
       }
     }
     await sleep(step * 350);
     if (dead) return;
 
-    // Tipps der anderen (Party): nacheinander einfallen lassen
+    // Tipps der anderen (Party / Gegner): nacheinander einfallen lassen
     for (let i = 0; i < others.length; i++) {
       const o = others[i];
       add(o, toEl(html`<div class="pin pin--other is-drop" style="--hue:${hue(o.name)};animation-delay:${step * i * 90}ms">${icon('pin')}<span class="pin__label">${o.name}</span></div>`), 3);
@@ -97,43 +162,28 @@ export function createResultMap(el, maps, { target, mine, others = [], padBottom
       if (dead) return;
     }
 
-    // Kamera zoomt auf den Ausschnitt heran (jede Stufe animiert Google selbst)
-    if (startZoom != null) {
-      for (let z = startZoom + 1; z <= finalZoom; z++) {
-        map.setZoom(z);
-        await sleep(z < finalZoom ? 330 : 450);
-        if (dead) return;
-      }
-    }
-
-    if (mine) {
-      // Linie vom Tipp zum Ziel zeichnen
-      line = new maps.Polyline({
-        map,
-        path: [mine, mine],
-        geodesic: false,
-        strokeOpacity: 0,
-        strokeWeight: 3,
-        strokeColor: '#fed843',
-        icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: '#fed843', scale: 3 }, offset: '0', repeat: '14px' }],
-        zIndex: 2,
-      });
-      if (reduced) {
-        line.setPath([mine, target]);
-      } else {
-        const dur = 900;
-        const t0 = performance.now();
-        await new Promise((resolve) => {
-          const frame = (now) => {
-            if (dead) return resolve();
-            const p = Math.min(1, (now - t0) / dur);
-            const e = 1 - Math.pow(1 - p, 3);
-            line.setPath([mine, { lat: mine.lat + (target.lat - mine.lat) * e, lng: mine.lng + (target.lng - mine.lng) * e }]);
-            if (p < 1) requestAnimationFrame(frame); else resolve();
-          };
-          requestAnimationFrame(frame);
-        });
-      }
+    if (mine && startView) {
+      // 1) Kamera zoomt auf meinen Tipp. Der Mittelpunkt wird um denselben Versatz verschoben wie in der Endansicht
+      //    (Platz für HP-Kopf und Ergebnis-Karte), skaliert auf die Zoomstufe.
+      const mid = {
+        lat: (Math.min(target.lat, mine.lat, ...others.map((o) => o.lat)) + Math.max(target.lat, mine.lat, ...others.map((o) => o.lat))) / 2,
+        lng: (Math.min(target.lng, mine.lng, ...others.map((o) => o.lng)) + Math.max(target.lng, mine.lng, ...others.map((o) => o.lng))) / 2,
+      };
+      const z1 = Math.max(startView.zoom + 1, finalView.zoom - 0.3);
+      const k = Math.pow(2, finalView.zoom - z1);
+      const near = {
+        center: { lat: mine.lat + (finalView.center.lat - mid.lat) * k, lng: mine.lng + (finalView.center.lng - mid.lng) * k },
+        zoom: z1,
+      };
+      await fly(near, 1100, camNow());
+      if (dead) return;
+      // 2) Kamerafahrt zum echten Ort, während die Linie wächst – am Ende sind Tipp und Ort im Bild
+      await Promise.all([fly(finalView, 1200, camNow()), drawLine(1100)]);
+      if (dead) return;
+    } else {
+      // Ohne Startansicht (sehr nahe Punkte, kein Tipp oder reduzierte Bewegung): nur Linie
+      if (startView && !mine) await fly(finalView, 900, camNow());
+      if (mine) await drawLine(900);
       if (dead) return;
     }
 
