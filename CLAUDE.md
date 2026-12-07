@@ -575,3 +575,5 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   Gebiete als lila `Rectangle`, dazu Googles **`StreetViewCoverageLayer`** (blaue Linien = echte Street-View-Abdeckung, per Schalter aus). Neue Grundlage „Strommasten“
   (keine Kabel = unterirdisch DE/NL, Holz + Trafo-Tonnen USA/Kanada, Betonmasten JP/TH) und passende Länder-Merkmale. Getestet (Maps-Mock): 24 Balken, Karte + Ebene an/aus,
   Suche „trafo“ → USA, 1280/360 px ohne seitliches Scrollen, keine Konsolenfehler. Echte Google-Karte auf der Seite nicht getestet.
+- **Nachtrag (Google-Auto):** Grundlage „Das Google-Auto“ (nach unten schauen: Motorhaube/Dachträger/Antennen; Kenia-Schnorchel; Kamera-Generationen 2/3/4 an der Bildqualität;
+  verwischter Fleck unten) und Länder-Steckbrief **Kenia** (jetzt 20 Länder). Weitere Auto-Merkmale nur mit sicherer Quelle ergänzen.

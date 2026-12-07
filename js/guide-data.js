@@ -79,6 +79,17 @@ export const BASICS = [
     ],
   },
   {
+    id: 'auto',
+    title: 'Das Google-Auto',
+    icon: 'map',
+    points: [
+      '**Schau nach unten!** Oft sieht man Teile des Google-Autos: Farbe der Motorhaube, Dachträger, Antennen. In manchen Ländern sieht das Auto ganz eigen aus.',
+      'Beispiel **Kenia**: Am Google-Auto sieht man oft einen **Schnorchel** (hochgezogenes Luftansaugrohr).',
+      'Die **Bildqualität** verrät die Kamera-Generation: Generation 4 (neueste) ist sehr scharf und farbig, Generation 3 ist die häufigste, Generation 2 (älteste noch zu sehen) wirkt unscharf und blass.',
+      'Unten im Bild ist oft ein **verwischter Fleck** – dort hat Google das Auto bzw. die Kamerahalterung unkenntlich gemacht.',
+    ],
+  },
+  {
     id: 'leitpfosten',
     title: 'Leitpfosten (Poller am Straßenrand)',
     icon: 'pin',
@@ -167,6 +178,10 @@ export const COUNTRIES = [
   {
     code: 'NZ', name: 'Neuseeland', region: 'Ozeanien', drive: 'links', tld: '.nz', lang: 'Englisch, Māori',
     facts: ['**Linksverkehr**', 'Südhalbkugel: Mittagssonne im **Norden**', 'Sehr grün und hügelig'],
+  },
+  {
+    code: 'KE', name: 'Kenia', region: 'Afrika', drive: 'links', tld: '.ke', lang: 'Englisch, Swahili',
+    facts: ['**Linksverkehr**', 'Am Google-Auto oft ein **Schnorchel** sichtbar (nach unten schauen)', 'Liegt am Äquator: Sonne mittags fast senkrecht'],
   },
   {
     code: 'ZA', name: 'Südafrika', region: 'Afrika', drive: 'links', tld: '.za', lang: 'Englisch, Afrikaans u. a.',
