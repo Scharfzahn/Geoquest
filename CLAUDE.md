@@ -520,3 +520,7 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   Nur die Ergebnis-Karte nutzt sie (Rate-Karte/Street View unverändert). Vektorkarten brauchen WebGL; der Stil kommt dann aus dem Cloud-Stil der ID. Nicht gegen die echte API getestet (eigene `htmlMarker` sollten laufen).
 - Getestet (Playwright, Mock-`google.maps` mit `moveCamera`/`panTo`): Reihenfolge Pins → Nahaufnahme (panTo/Zoom bzw. moveCamera) → Fahrt + Linie → Flagge → `done`, 140 Kamera-Bilder mit Zoom 5 → 7, reduziert sofort, ohne Tipp nur Flagge. Echte Google-Karte: nicht getestet.
 
+- **Karten-ID eingetragen (07.12.):** `googleMapId: 'd012ae68c837927b8fd8f805'` in `js/config.js` (öffentlich, kein Geheimnis). Noah hat sie selbst in der Cloud Console angelegt (Typ JavaScript; ob **Vektor** gewählt wurde, ist nicht bestätigt –
+  bei Raster bleibt `moveCamera` ohne Bruchzoom und die Fahrt wirkt wie die Stufen-Variante). Erst nach Merge nach `main` online. Prüfen, sobald Noah es ausprobiert hat: fährt die Kamera stufenlos, laufen die Pins mit, sieht die Karte (Cloud-Stil) okay aus?
+  Beim ersten Start mit ID erscheint evtl. Googles Hinweis „Die Karte wird mit dem Standardstil geladen“ o. ä. nicht; falls die Karte grau bleibt/Konsolenfehler zur Karten-ID: ID in der Console prüfen (Typ, Projekt gleich wie der API-Key, Maps JavaScript API aktiv).
+

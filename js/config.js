@@ -15,7 +15,7 @@ export const CONFIG = Object.freeze({
   googleMapsKey: 'AIzaSyDkyZKdOydGost0Zjy04UYRWlDxIkGYoJk',
   // Optional: Karten-ID (Google Cloud Console → Google Maps Platform → Map Management, Typ JavaScript, Rendering „Vektor“).
   // Mit ID fährt die Kamera in der Ergebnis-Karte stufenlos; leer lassen = Rasterkarte, Zoom in ganzen Stufen.
-  googleMapId: '',
+  googleMapId: 'd012ae68c837927b8fd8f805',
 
   // Schulplaner (zweiter Login-Weg): Adresse des Raspberry-Pi-Servers.
   schulplanerUrl: 'https://schulplaner.cyou',
