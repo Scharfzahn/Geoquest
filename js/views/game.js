@@ -13,7 +13,7 @@ import { loaderHtml, messageCard } from '../ui/status.js';
 import { avatar } from '../ui/avatar.js';
 import { toast } from '../ui/toast.js';
 import { confirmDialog } from '../ui/dialog.js';
-import { animateScore, countUp } from '../ui/motion.js';
+import { animateScore, countUp, prefersReducedMotion } from '../ui/motion.js';
 import { play, soundToggleMarkup } from '../ui/sound.js';
 import { rpc } from '../api.js';
 import { getAuth } from '../auth.js';
@@ -176,12 +176,27 @@ class GameView {
     else key = `round:${round.id}`;
 
     if (key === this.key) return this.update();
+    // Runde → Ergebnis derselben Runde: Street-View-Bild aufheben, damit es in die Karte überblenden kann
+    const keptPano = key.startsWith('result:') && this.key === `round:${key.slice(7)}` ? this.takePano() : null;
     this.teardown();
     this.key = key;
     const token = ++this.token;
     if (key === 'final') this.buildFinal();
-    else if (key.startsWith('result')) this.buildResult(token);
+    else if (key.startsWith('result')) this.buildResult(token, keptPano);
     else this.buildRound(token);
+  }
+
+  /** Street View der Runde aus der Ansicht lösen (wird nicht zerstört), für das Überblenden ins Ergebnis. */
+  takePano() {
+    const el = $('#pano', this.root);
+    const pano = this.pano;
+    if (!el || !pano || prefersReducedMotion()) return null;
+    this.pano = null; // Aufräumen der Runde lässt es dann in Ruhe
+    el.remove();
+    el.removeAttribute('id');
+    el.setAttribute('aria-hidden', 'true');
+    el.inert = true;
+    return { el, pano };
   }
 
   /** Wechselt der Host mitten im Spiel (der alte hat es verlassen), kurz Bescheid geben. */
@@ -646,7 +661,7 @@ class GameView {
 
   // ───────────────────────── Ergebnis ─────────────────────────
 
-  async buildResult(token) {
+  async buildResult(token, keptPano = null) {
     const { game } = this.st;
     const round = currentRound(this.st);
     const total = totalRounds(game);
@@ -706,6 +721,22 @@ class GameView {
           <div class="result__actions" id="result-actions"></div>
         </section>
       </div>`);
+    // Street-View-Bild der Runde liegt unter der (noch unsichtbaren) Karte und wird gleich überblendet
+    const stage = $('.game--result', this.root);
+    stage.dataset.fade = 'wait';
+    let dropPano = () => {};
+    if (keptPano) {
+      stage.prepend(keptPano.el);
+      keptPano.el.classList.add('game__pano--out');
+      dropPano = () => { keptPano.pano.destroy(); keptPano.el.remove(); dropPano = () => {}; };
+      this.parts.push(() => dropPano());
+    }
+    const fadeIn = async () => {
+      if (token !== this.token || this.dead) return;
+      stage.dataset.fade = 'in';
+      await sleep(prefersReducedMotion() ? 0 : 900);
+      dropPano();
+    };
     this.bindExit();
     this.updateResult();
     // Der Knopf „Raten“ ist weg – Fokus auf die Überschrift, damit Screenreader das Ergebnis vorlesen
@@ -714,12 +745,15 @@ class GameView {
     // Nächsten Ort schon jetzt suchen, damit „Nächste Runde“ sofort losgeht
     if (!finished && this.canAdvance()) this.prefetchNext();
 
-    if (!hasGoogleKey()) { this.revealScores(token, roundScore, myTotal); return; }
+    // Punkte zählen im Vorbild schon während der Kamerafahrt hoch – nur einmal starten
+    let revealed = false;
+    const reveal = () => { if (revealed) return; revealed = true; this.revealScores(token, roundScore, myTotal); };
+    if (!hasGoogleKey()) { fadeIn(); reveal(); return; }
     let maps;
     try {
       maps = await loadMaps();
     } catch (err) {
-      if (token === this.token) { toast.error(err.message, { title: 'Karte nicht verfügbar' }); this.revealScores(token, roundScore, myTotal); }
+      if (token === this.token) { toast.error(err.message, { title: 'Karte nicht verfügbar' }); fadeIn(); reveal(); }
       return;
     }
     if (token !== this.token || this.dead) return;
@@ -738,14 +772,19 @@ class GameView {
       padBottom: sheet || side ? 0 : panel.offsetHeight,
       // Duell: Pins nicht unter den HP-Kopf legen
       padTop: duel ? Math.round(($('#duel', this.root)?.getBoundingClientRect().bottom ?? 72) + 24) : 96,
+      beforePlay: fadeIn,
+      onTravel: () => { if (token === this.token && !this.dead) reveal(); },
     });
     this.resultMap = rm;
     this.parts.push(() => rm.destroy());
-    $('.game--result', this.root).dataset.state = 'ready';
+    stage.dataset.state = 'ready';
+    // Während der Fahrt keine Unschärfe-Filter über der Karte (kostet auf Handys sichtbar Bilder pro Sekunde)
+    stage.classList.add('is-flying');
     await rm.done;
+    stage.classList.remove('is-flying');
     if (token !== this.token || this.dead) return;
     play('reveal');
-    this.revealScores(token, roundScore, myTotal);
+    reveal();
   }
 
   /** Punkte hochzählen; im Duell danach der Treffer (HP-Balken, Schadenszahl, Wackeln). */

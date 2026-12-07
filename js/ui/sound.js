@@ -153,14 +153,24 @@ const SOUNDS = {
   },
   tickHigh(c, n = 3) { SOUNDS.tick(c, n); },
   /**
-   * Start des Countdowns (Duell: Gegner hat getippt; sonst 15 s vor Schluss): lauter, tiefer Gong mit langem Ausklang.
-   * Im Vorbild ist der erste Schlag ~15 dB lauter als die folgenden Ticks und klingt ~1 s nach.
+   * Start des Countdowns (Duell: Gegner hat getippt; sonst 15 s vor Schluss): heller Glockenschlag wie bei einer
+   * Tischglocke/Weckeruhr – im Vorbild ist der erste Schlag hell (Energie zwischen ~1,2 und 4,5 kHz), ~15 dB lauter
+   * als die Ticks, und fällt in ~0,65 s um 20 dB ab. Selbst synthetisiert: Metall-Klick, dann unharmonische
+   * Glocken-Partiale, je zwei leicht verstimmt (Schwebung = „schimmernder“ Metallklang), dazu ein kurzer, tiefer
+   * Körper, damit er auf Handylautsprechern nicht dünn klingt. Etwas tiefer als die Schlussglocke (`timeUp`).
    */
   gong(c) {
-    noise(c, { dur: 0.02, vol: 0.55, freq: 1500, filter: 'highpass' });
-    [[415, 0.5, 2.2], [830, 0.45, 1.9], [1250, 0.25, 1.4], [1650, 0.3, 1.5], [2500, 0.22, 1.1], [3300, 0.15, 0.8], [4200, 0.1, 0.6]].forEach(([f, v, d]) => {
-      tone(c, { freq: f, dur: d, vol: v, attack: 0.002 });
-    });
+    noise(c, { dur: 0.03, vol: 0.6, freq: 2500, filter: 'highpass' });
+    noise(c, { dur: 0.09, vol: 0.25, freq: 5000, to: 1200 });
+    tone(c, { freq: 240, to: 160, dur: 0.18, vol: 0.45, attack: 0.002 });
+    // [Frequenz, Lautstärke, Dauer bis zur Stille] – Dauer ~4× die −20-dB-Zeit
+    [
+      [1245, 0.42, 2.4], [1251, 0.3, 2.2],
+      [1980, 0.3, 1.7], [1988, 0.2, 1.5],
+      [2690, 0.24, 1.2],
+      [3440, 0.16, 0.9], [4300, 0.1, 0.6],
+      [622, 0.16, 1.4],
+    ].forEach(([f, v, d]) => tone(c, { freq: f, dur: d, vol: v, attack: 0.0015 }));
   },
   /** Gegner hat getippt – Countdown läuft: Alarm. */
   alarm(c) {

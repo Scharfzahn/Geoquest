@@ -140,6 +140,7 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 - [x] Frontend 5: Duell mit Schadensleiste (HP-Balken mit „Geister“-Segment, Multiplikator-Anzeige, Treffer-Animation, Endbildschirm, Revanche)
 - [x] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff (Stand: siehe „Stand nach Schritt 6“)
 - [x] Teams (Team-Duell + Party mit Teams), getestet (siehe „Teams“)
+- [x] Ergebnis-Kamerafahrt (Vektor, Van Wijk), Überblenden Street View → Karte, heller Start-Gong (siehe Nachtrag 07.12., 5. Runde)
 - [x] Neues Logo (App-Icon mit Weltkugel + Pin, nach Logo-Board; `img/logo*.svg`, Favicon, PWA-Icons, og-image; auch im Schulplaner-Repo als `public/img/partner/geoquest.svg`, Branch `claude/geoquest-logo`)
 
 ## Frontend-Konventionen (geplant)
@@ -524,3 +525,29 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   bei Raster bleibt `moveCamera` ohne Bruchzoom und die Fahrt wirkt wie die Stufen-Variante). Erst nach Merge nach `main` online. Prüfen, sobald Noah es ausprobiert hat: fährt die Kamera stufenlos, laufen die Pins mit, sieht die Karte (Cloud-Stil) okay aus?
   Beim ersten Start mit ID erscheint evtl. Googles Hinweis „Die Karte wird mit dem Standardstil geladen“ o. ä. nicht; falls die Karte grau bleibt/Konsolenfehler zur Karten-ID: ID in der Console prüfen (Typ, Projekt gleich wie der API-Key, Maps JavaScript API aktiv).
 
+
+
+## Nachtrag: Kamerafahrt flüssiger, Überblenden Street View → Karte, heller Start-Gong (07.12., 5. Runde)
+
+- **Rückmeldung Noah (nach Merge auf `main`):** Kamerafahrt „bisschen lame, nicht wie im echten GeoGuessr“; Countdown/Ticks passen, **Ton auf dem Handy geht**;
+  Gong soll mehr wie im Vorbild klingen; Überblenden Street View → Karte: **ja**; Solo-Zeitlimit: **so lassen (kein Limit)**.
+- **Kamera (`js/game/result-map.js`, neu aufgebaut):**
+  - `renderingType: VECTOR` + `isFractionalZoomEnabled` werden erzwungen (egal, ob die Karten-ID in der Console Raster oder Vektor ist). Läuft die Karte trotzdem nicht als Vektor
+    (`getRenderingType()`, z. B. kein WebGL), Rückfall auf `panTo` + ganze Zoomstufen.
+  - Bahn nach **Van Wijk & Nuij** (Zoom + Schwenk in Mercator-Weltkoordinaten, wie `d3.interpolateZoom`, selbst geschrieben) statt linear in Grad – wirkt gleichmäßig.
+  - **Endansicht selbst berechnet** (`fitView`, wie `fitBounds` mit Rändern) → die Karte startet direkt im Überblick (vorher: erst Endansicht, dann sichtbarer Sprung zurück).
+    Punkte jenseits der Datumsgrenze werden fürs Rechnen verschoben (`unwrap`).
+  - Pins auf der Vektorkarte als **`AdvancedMarkerElement`** (Bibliothek `marker`, sitzt synchron auf der WebGL-Karte; vorher schwammen die `OverlayView`-Pins mit ganzzahligen Pixeln hinterher);
+    ohne Vektor weiter `htmlMarker`. CSS `.map-marker--adv`.
+  - Ablauf: Kacheln der Startansicht da (`tilesloaded`, max. 2 s) → `beforePlay` (Überblenden) → Pins fallen (andere, dann ich) → Zoom auf meinen Tipp (1,15 s) →
+    `onTravel` (Punkte zählen ab hier hoch, wie im Vorbild) → Fahrt zur Endansicht, Linie wächst im selben Takt (1,5 s) → Flagge → `done` (danach Duell-Treffer).
+  - Fasst jemand die Karte an (Zeiger/Rad), stoppt die Kamera. Während der Fahrt kein `backdrop-filter` über der Karte (`.game--result.is-flying`, kostet auf Handys Bilder/s).
+- **Überblenden (`views/game.js` `takePano()`, `buildResult(token, keptPano)`):** Wechselt die Ansicht von `round:<id>` zu `result:<id>` derselben Runde, wird das Street-View-Element
+  nicht zerstört, sondern ins Ergebnis übernommen (`.game__pano--out`, `inert`). Die Karte steht unsichtbar (`data-fade="wait"`) in der Startansicht; sind die Kacheln da, blendet sie in 0,9 s ein
+  (`data-fade="in"`), das Street-View-Bild zoomt dabei leicht weiter und verschwimmt, danach wird es zerstört. Beim Neuladen mitten im Ergebnis (kein Bild da) blendet die Karte aus dem Dunkel ein.
+  `prefers-reduced-motion`: kein Übernehmen, keine Übergänge.
+- **Gong (`sound.js` `gong`)**: jetzt **hell** wie gemessen (vorher tiefer 415-Hz-Gong): Metall-Klick, kurzer tiefer Körper (240→160 Hz), Glocken-Partiale ~1,25 / 1,98 / 2,69 / 3,44 / 4,3 kHz,
+  die unteren je doppelt und leicht verstimmt (Schwebung, „schimmernd“), Ausklang bis ~2,4 s (−20 dB nach ~0,6 s). Etwas tiefer als die Schlussglocke `timeUp` (1,65 kHz). Ticks unverändert.
+- Getestet (Playwright; Supabase per `page.route` gemockt mit gepflanzter Sitzung, Google-Maps-Mock mit `moveCamera`/`AdvancedMarkerElement`; Skripte nicht im Repo): Solo 1280×800, Duell 390×844 und 740×360,
+  Solo 360×740 reduziert – Street View bleibt bis zum Überblenden liegen und wird danach entfernt, 161 Kamera-Bilder (max. 0,11 Zoomstufen pro Bild), Pins als AdvancedMarker, Punkte = Datenbank,
+  kein seitliches Scrollen, keine Konsolenfehler; Gong/Tick/Glocke mit echtem `AudioContext` ohne Fehler. **Nicht** geprüft: echte Google-Vektorkarte (Bildrate auf dem Handy), Klang auf echten Geräten.

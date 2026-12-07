@@ -738,11 +738,17 @@
 }
 
 /* ───────── Ergebnis: weicher Übergang vom Street-View-Bild zur Karte, große Punktzahlen im Duell ───────── */
-.game--result .game__map { animation: result-map-in 0.7s var(--ease-out) both; }
-@keyframes result-map-in {
-  from { opacity: 0; transform: scale(1.08); filter: blur(6px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
+/* Ablauf: Karte steht unsichtbar in der Startansicht (data-fade="wait"), sobald die Kacheln da sind, blendet sie über
+   das stehengebliebene Street-View-Bild der Runde (.game__pano--out), das dabei leicht weiterzoomt und verschwimmt. */
+.game--result[data-fade] .game__map { transition: opacity 0.9s var(--ease-out), transform 1.1s var(--ease-out); }
+.game--result[data-fade="wait"] .game__map { opacity: 0; transform: scale(1.04); }
+.game--result[data-fade="in"] .game__map { opacity: 1; transform: none; }
+.game__pano--out { z-index: 0; pointer-events: none; transform-origin: 50% 45%; transition: transform 1.4s var(--ease-out), filter 0.9s linear; }
+.game--result[data-fade="in"] .game__pano--out { transform: scale(1.12); filter: blur(5px) brightness(0.7); }
+/* Während der Kamerafahrt: keine backdrop-filter über der WebGL-Karte (teuer, ruckelt auf Handys) */
+.game--result.is-flying .game__hud *, .game--result.is-flying .result, .game--result.is-flying .duel-top { backdrop-filter: none; }
+/* AdvancedMarkerElement setzt den Inhalt selbst unten mittig auf den Punkt */
+.map-marker.map-marker--adv { position: relative; transform: none; }
 
 /* Große Rundenpunkte unter dem HP-Balken: weiß mit dunklem Rand, zählen hoch; die Zahl des Verlierers wird zum Schaden */
 .duel-score { display: flex; min-height: 1.15em; margin-top: 2px; font-size: clamp(1.7rem, 6.5vw, 2.8rem); line-height: 1; pointer-events: none; }
@@ -768,7 +774,7 @@
   .duel-score__num { -webkit-text-stroke-width: 1.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game--result .game__map { animation: none; }
+  .game--result[data-fade] .game__map, .game__pano--out { transition: none; }
   .duel-score.is-counting .duel-score__num, .duel-score.is-dmg-pop .duel-score__num { animation: none; transform: none; }
 }
 /* Im Ergebnis zeigt schon die große Zahl den Schaden – die schwebende Zahl am Balken wäre doppelt. */
