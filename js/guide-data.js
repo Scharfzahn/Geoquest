@@ -69,6 +69,16 @@ export const BASICS = [
     ],
   },
   {
+    id: 'strom',
+    title: 'Strommasten',
+    icon: 'info',
+    points: [
+      'Sieht man oben **gar keine Kabel**, liegen die Leitungen oft unter der Erde – typisch für Deutschland und die Niederlande.',
+      '**Holzmasten**: typisch für Nordamerika, das Vereinigte Königreich, Irland und Skandinavien. In den USA und Kanada hängen oft graue **Trafo-Tonnen** oben dran.',
+      '**Betonmasten mit vielen Kabeln**: typisch für viele Länder in Asien und Lateinamerika, z. B. Japan und Thailand.',
+    ],
+  },
+  {
     id: 'leitpfosten',
     title: 'Leitpfosten (Poller am Straßenrand)',
     icon: 'pin',
@@ -87,7 +97,7 @@ export const BASICS = [
 export const COUNTRIES = [
   {
     code: 'DE', name: 'Deutschland', region: 'Europa', drive: 'rechts', tld: '.de', lang: 'Deutsch',
-    facts: ['Leitpfosten weiß mit **schrägem schwarzem Band** und Reflektor', 'Ortsschilder **gelb**', 'Autobahnschilder **blau**, Bundesstraßen **gelb**', 'Kennzeichen weiß mit blauem EU-Streifen', 'Mittellinien weiß'],
+    facts: ['Leitpfosten weiß mit **schrägem schwarzem Band** und Reflektor', 'Ortsschilder **gelb**', 'Autobahnschilder **blau**, Bundesstraßen **gelb**', 'Kennzeichen weiß mit blauem EU-Streifen', 'Mittellinien weiß', 'In Orten kaum Strommasten (Kabel in der Erde)'],
     img: { src: 'img/guide/de-leitpfosten.jpg', alt: 'Deutscher Leitpfosten', caption: 'Leitpfosten', credit: 'Foto: Wikimedia Commons (Urheber und Lizenz werden nachgetragen)' },
   },
   {
@@ -104,7 +114,7 @@ export const COUNTRIES = [
   },
   {
     code: 'NL', name: 'Niederlande', region: 'Europa', drive: 'rechts', tld: '.nl', lang: 'Niederländisch',
-    facts: ['**Gelbe** Kennzeichen', 'Sehr flach, viele **rote Radwege**', 'Häuser oft aus dunkelrotem Backstein'],
+    facts: ['**Gelbe** Kennzeichen', 'Sehr flach, viele **rote Radwege**', 'Häuser oft aus dunkelrotem Backstein', 'Fast **keine Strommasten** (Kabel in der Erde)'],
   },
   {
     code: 'PL', name: 'Polen', region: 'Europa', drive: 'rechts', tld: '.pl', lang: 'Polnisch',
@@ -132,11 +142,11 @@ export const COUNTRIES = [
   },
   {
     code: 'US', name: 'USA', region: 'Nordamerika', drive: 'rechts', tld: '.us / .com', lang: 'Englisch',
-    facts: ['**Gelbe Mittellinie**', 'Entfernungen und Tempo in **Meilen**', 'Breite Straßen, Holz-Strommasten'],
+    facts: ['**Gelbe Mittellinie**', 'Entfernungen und Tempo in **Meilen**', 'Breite Straßen, **Holz-Strommasten**, oft mit grauen **Trafo-Tonnen**'],
   },
   {
     code: 'CA', name: 'Kanada', region: 'Nordamerika', drive: 'rechts', tld: '.ca', lang: 'Englisch, Französisch',
-    facts: ['**Gelbe Mittellinie** wie in den USA, aber Entfernungen in **km**', 'In Québec Schilder auf Französisch'],
+    facts: ['**Gelbe Mittellinie** wie in den USA, aber Entfernungen in **km**', 'In Québec Schilder auf Französisch', 'Holz-Strommasten wie in den USA'],
   },
   {
     code: 'BR', name: 'Brasilien', region: 'Südamerika', drive: 'rechts', tld: '.br', lang: 'Portugiesisch',
@@ -144,11 +154,11 @@ export const COUNTRIES = [
   },
   {
     code: 'JP', name: 'Japan', region: 'Asien', drive: 'links', tld: '.jp', lang: 'Japanisch',
-    facts: ['**Linksverkehr**', '**Japanische** Schrift', 'Kleinwagen („Kei-Cars“) mit **gelben** Kennzeichen'],
+    facts: ['**Linksverkehr**', '**Japanische** Schrift', 'Kleinwagen („Kei-Cars“) mit **gelben** Kennzeichen', '**Betonmasten** mit vielen Kabeln; Abspannseile oft mit **gelb-schwarz gestreifter** Schutzhülle'],
   },
   {
     code: 'TH', name: 'Thailand', region: 'Asien', drive: 'links', tld: '.th', lang: 'Thai',
-    facts: ['**Linksverkehr**', '**Thai-Schrift** mit runden Schlaufen'],
+    facts: ['**Linksverkehr**', '**Thai-Schrift** mit runden Schlaufen', '**Betonmasten** mit dicken Kabelbündeln'],
   },
   {
     code: 'AU', name: 'Australien', region: 'Ozeanien', drive: 'links', tld: '.au', lang: 'Englisch',

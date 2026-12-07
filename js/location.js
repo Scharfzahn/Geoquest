@@ -5,33 +5,34 @@
 
 import { loadMaps, MapsError } from './maps.js';
 
-// Grobe Gebiete mit viel Street-View-Abdeckung: [Gewicht, Süd, West, Nord, Ost].
+// Grobe Gebiete mit viel Street-View-Abdeckung: [Gewicht, Süd, West, Nord, Ost, Name].
+// Die Lern-Seite (#/lernen, „Wo kann ein Ort vorkommen?“) zeigt genau diese Liste.
 // Reine Zufallskoordinaten würden fast immer im Meer oder in der Wüste landen.
-const REGIONS = [
-  [10, 36, -9.5, 60, 30],      // Europa (West/Mitte/Süd)
-  [3, 55, 4, 70, 30],          // Skandinavien
-  [3, 50, -10.5, 59, 2],       // Großbritannien & Irland
-  [3, 44, 20, 56, 40],         // Osteuropa & Westrussland
-  [3, 36, 26, 41, 45],         // Türkei
-  [8, 26, -124, 48.5, -67],    // USA
-  [3, 43, -123, 53, -53],      // Kanada (Süden)
-  [3, 15, -105, 32, -86],      // Mexiko & Mittelamerika
-  [5, -33, -58, -3, -35],      // Brasilien (Osten/Süden)
-  [3, -42, -73, -23, -62],     // Argentinien & Chile
-  [3, -6, -81, 11, -66],       // Kolumbien, Peru, Ecuador
-  [4, -38, 142, -18, 153.5],   // Australien (Osten)
-  [1, -46.5, 167, -36.5, 178], // Neuseeland
-  [4, 31, 130, 44, 144],       // Japan
-  [2, 34, 126, 38, 129.5],     // Südkorea
-  [2, 21.5, 120, 25.2, 122],   // Taiwan
-  [3, 5, 98, 20, 106],         // Thailand, Malaysia, Kambodscha
-  [2, -8.5, 105.5, -6, 114.5], // Java
-  [2, 7, 117, 18.5, 126.5],    // Philippinen
-  [5, 8, 70, 29, 88],          // Indien
-  [3, -34.5, 18, -23, 32],     // Südafrika
-  [1, -4.5, 33.5, 4, 42],      // Kenia
-  [1, 5, -3, 10, 3],           // Ghana, Nigeria (Westen)
-  [1, 30, -9, 36, -2],         // Marokko
+export const REGIONS = [
+  [10, 36, -9.5, 60, 30, 'Europa (West/Mitte/Süd)'],
+  [3, 55, 4, 70, 30, 'Skandinavien'],
+  [3, 50, -10.5, 59, 2, 'Großbritannien & Irland'],
+  [3, 44, 20, 56, 40, 'Osteuropa & Westrussland'],
+  [3, 36, 26, 41, 45, 'Türkei'],
+  [8, 26, -124, 48.5, -67, 'USA'],
+  [3, 43, -123, 53, -53, 'Kanada (Süden)'],
+  [3, 15, -105, 32, -86, 'Mexiko & Mittelamerika'],
+  [5, -33, -58, -3, -35, 'Brasilien (Osten/Süden)'],
+  [3, -42, -73, -23, -62, 'Argentinien & Chile'],
+  [3, -6, -81, 11, -66, 'Kolumbien, Peru, Ecuador'],
+  [4, -38, 142, -18, 153.5, 'Australien (Osten)'],
+  [1, -46.5, 167, -36.5, 178, 'Neuseeland'],
+  [4, 31, 130, 44, 144, 'Japan'],
+  [2, 34, 126, 38, 129.5, 'Südkorea'],
+  [2, 21.5, 120, 25.2, 122, 'Taiwan'],
+  [3, 5, 98, 20, 106, 'Thailand, Malaysia, Kambodscha'],
+  [2, -8.5, 105.5, -6, 114.5, 'Indonesien (Java)'],
+  [2, 7, 117, 18.5, 126.5, 'Philippinen'],
+  [5, 8, 70, 29, 88, 'Indien'],
+  [3, -34.5, 18, -23, 32, 'Südafrika'],
+  [1, -4.5, 33.5, 4, 42, 'Kenia'],
+  [1, 5, -3, 10, 3, 'Westafrika (Ghana)'],
+  [1, 30, -9, 36, -2, 'Marokko'],
 ];
 const TOTAL = REGIONS.reduce((s, r) => s + r[0], 0);
 

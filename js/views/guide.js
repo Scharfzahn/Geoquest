@@ -6,6 +6,9 @@
 import { html, render, raw, esc, $, $$ } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { BASICS, COUNTRIES } from '../guide-data.js';
+import { REGIONS } from '../location.js';
+import { loadMaps } from '../maps.js';
+import { hasGoogleKey } from '../config.js';
 
 export const title = 'Lernen';
 
@@ -86,6 +89,75 @@ function countryCard(c) {
     </article>`;
 }
 
+const TOTAL = REGIONS.reduce((n, r) => n + r[0], 0);
+const pct = (w) => Math.round((w / TOTAL) * 100);
+
+/** Abdeckung: welche Gebiete Geoquest auswürfelt (aus js/location.js) + Karte mit Googles Street-View-Ebene. */
+function coverageSection() {
+  const rows = [...REGIONS].sort((a, b) => b[0] - a[0]);
+  const max = rows[0][0];
+  return html`
+    <section class="stack" aria-labelledby="g-coverage">
+      <h2 class="h2" id="g-coverage" tabindex="-1">Abdeckung: Wo kann ein Ort vorkommen?</h2>
+      <div class="guide-cover">
+        <article class="card stack stack--sm">
+          <ul class="guide-list">
+            ${[
+              'Street View gibt es längst nicht überall: In vielen Ländern fährt Google gar nicht, z. B. in **China** – dort kann also auch kein Ort vorkommen.',
+              'Geoquest würfelt zuerst ein **Gebiet** aus und nimmt dort das nächste offizielle Street-View-Bild.',
+              'Die Prozente sind die Chance für das Gebiet. Findet sich dort nichts, wird neu gewürfelt.',
+            ].map((t) => html`<li>${md(t)}</li>`)}
+          </ul>
+          <ol class="guide-bars" aria-label="Gebiete und wie oft sie ausgewürfelt werden">
+            ${rows.map((r) => html`
+              <li><span class="guide-bars__name">${r[5]}</span><span class="guide-bars__track"><span style="width:${(r[0] / max) * 100}%"></span></span><span class="guide-bars__pct num">${pct(r[0])} %</span></li>`)}
+          </ol>
+        </article>
+        <article class="card guide-covermap">
+          <div class="guide-covermap__map" id="g-map" hidden></div>
+          <div class="guide-covermap__start" id="g-map-start">
+            <p class="muted">Karte mit den Gebieten (lila) und Googles Street-View-Abdeckung (blaue Linien). Sie wird erst auf Knopfdruck von Google geladen.</p>
+            <button class="btn" type="button" id="g-map-btn" ${hasGoogleKey() ? '' : 'disabled'}>${icon('map')} Karte anzeigen</button>
+          </div>
+          <label class="guide-covermap__toggle" hidden id="g-sv-wrap"><input type="checkbox" id="g-sv" checked> Street-View-Abdeckung zeigen</label>
+        </article>
+      </div>
+    </section>`;
+}
+
+async function showMap(root) {
+  const btn = $('#g-map-btn', root);
+  btn.classList.add('is-loading');
+  btn.disabled = true;
+  try {
+    const maps = await loadMaps();
+    const el = $('#g-map', root);
+    el.hidden = false;
+    $('#g-map-start', root).hidden = true;
+    const map = new maps.Map(el, {
+      center: { lat: 25, lng: 10 }, zoom: 1, minZoom: 1, streetViewControl: false, mapTypeControl: false,
+      fullscreenControl: false, clickableIcons: false, gestureHandling: 'cooperative', backgroundColor: '#12123a',
+    });
+    for (const [, s, w, n, e, name] of REGIONS) {
+      const rect = new maps.Rectangle({
+        map, bounds: { south: s, west: w, north: n, east: e }, clickable: false,
+        strokeColor: '#a78bfa', strokeWeight: 2, fillColor: '#7c5cff', fillOpacity: 0.18,
+      });
+      rect.set('title', name);
+    }
+    const layer = new maps.StreetViewCoverageLayer();
+    layer.setMap(map);
+    const wrap = $('#g-sv-wrap', root);
+    wrap.hidden = false;
+    $('#g-sv', root).addEventListener('change', (e) => layer.setMap(e.target.checked ? map : null));
+  } catch (err) {
+    btn.classList.remove('is-loading');
+    btn.disabled = false;
+    const p = $('#g-map-start p', root);
+    if (p) p.textContent = err?.message || 'Die Karte konnte nicht geladen werden.';
+  }
+}
+
 export function mount(root) {
   const regions = [...new Set(COUNTRIES.map((c) => c.region))];
   render(root, html`
@@ -96,6 +168,7 @@ export function mount(root) {
         <p class="lead">Kleine Hinweise, die in Street View fast immer zu sehen sind. Erst die Grundlagen, dann die Länder.</p>
         <nav class="cluster" aria-label="Abschnitte">
           <a class="btn btn--secondary btn--sm" href="#/lernen" data-jump="g-basics">Grundlagen</a>
+          <a class="btn btn--secondary btn--sm" href="#/lernen" data-jump="g-coverage">Abdeckung</a>
           <a class="btn btn--secondary btn--sm" href="#/lernen" data-jump="g-countries">Länder</a>
         </nav>
       </header>
@@ -104,6 +177,8 @@ export function mount(root) {
         <h2 class="h2" id="g-basics" tabindex="-1">Grundlagen</h2>
         <div class="guide-basics">${BASICS.map(basicCard)}</div>
       </section>
+
+      ${coverageSection()}
 
       <section class="stack" aria-labelledby="g-countries">
         <h2 class="h2" id="g-countries" tabindex="-1">Länder</h2>
@@ -135,6 +210,7 @@ export function mount(root) {
     filter();
   };
   const onClick = (e) => {
+    if (e.target.closest('#g-map-btn')) { showMap(root); return; }
     const jump = e.target.closest('[data-jump]');
     if (jump) {
       e.preventDefault();

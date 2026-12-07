@@ -570,3 +570,8 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   (mit Herkunft) oder er lädt freie Bilder selbst von Commons und gibt den Link/Lizenz mit.
 - Getestet (Playwright, Supabase gemockt): 1280×800, 360×740, 390×844 (reduziert) – 19 Länder, Suche, Regionsfilter, „Kein Land gefunden“, Bild lädt, kein seitliches Scrollen, keine Konsolenfehler;
   Startseite (360 px) mit Kasten → `#/lernen`, Menü zeigt „Lernen“.
+- **Nachtrag (Abdeckung, Strommasten):** Abschnitt „Abdeckung: Wo kann ein Ort vorkommen?“ (`coverageSection()` in `views/guide.js`): Balken je Gebiet mit Chance in %
+  **direkt aus `REGIONS` in `js/location.js`** (jetzt exportiert, 6. Feld = Name; Liste ändern = Lern-Seite stimmt automatisch). Knopf „Karte anzeigen“ lädt erst dann Google Maps:
+  Gebiete als lila `Rectangle`, dazu Googles **`StreetViewCoverageLayer`** (blaue Linien = echte Street-View-Abdeckung, per Schalter aus). Neue Grundlage „Strommasten“
+  (keine Kabel = unterirdisch DE/NL, Holz + Trafo-Tonnen USA/Kanada, Betonmasten JP/TH) und passende Länder-Merkmale. Getestet (Maps-Mock): 24 Balken, Karte + Ebene an/aus,
+  Suche „trafo“ → USA, 1280/360 px ohne seitliches Scrollen, keine Konsolenfehler. Echte Google-Karte auf der Seite nicht getestet.
