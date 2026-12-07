@@ -562,7 +562,7 @@ class GameView {
     this.submitted = false;
     this.submitting = false;
     this.timedOut = false;
-    this.tick = setInterval(() => this.tickTimer(), 250);
+    this.tick = setInterval(() => this.tickTimer(), 100); // 100 ms: Piepser sitzen sauber im Sekundentakt
     this.tickTimer();
   }
 
@@ -602,7 +602,7 @@ class GameView {
       play('alarm');
     }
     const secs = on ? Math.ceil(ms / 1000) : null;
-    if (secs != null && secs !== this.lastTick) play(secs <= 3 ? 'tickHigh' : 'tick');
+    if (secs != null && secs !== this.lastTick) play(secs <= 3 ? 'tickHigh' : 'tick', secs);
     this.lastTick = secs;
   }
 

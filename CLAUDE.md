@@ -451,3 +451,24 @@ Gegangene Teammitglieder wurden mitten in der Runde nicht ausgegraut; Endbildsch
   10 s des Zeitlimits. Stärke über `--danger` (0→1), pulsiert (bei `prefers-reduced-motion` statisch); dazu Ticken je Sekunde (ab 3 s höher). Logik in `GameView.danger()`.
 - Getestet (Playwright, Mocks): Duell 360 px gegen Desktop – Töne werden erzeugt, Überlagerung nur beim, der noch nicht getippt hat, verschwindet nach dem Tipp,
   Stumm-Zustand bleibt über Runden erhalten; Rundgang in allen Größen ohne seitliches Scrollen/Konsolenfehler. Auf echten Geräten noch nicht angehört (iOS: Ton erst nach dem ersten Tippen).
+
+
+## Nachtrag: Ton auf dem Handy, Countdown-Ton neu (07.12.)
+
+- **Rückmeldung Noah:** Auf dem Handy kam gar kein Ton; der Countdown-Ton („Ticken“ in den letzten Sekunden) gefiel nicht.
+- **Ton auf Handys (`js/ui/sound.js`)** – Ursachen, soweit ohne echtes Gerät erkennbar, und Gegenmaßnahmen:
+  - iOS zählt `pointerdown` nicht als Audio-Geste → Entsperren jetzt zusätzlich bei `touchstart`, `touchend`, `click`, `keydown`; in der ersten Geste wird ein stiller 1-Sample-Puffer abgespielt (iOS-Freischaltung).
+  - iOS-Stumm-Schalter schaltet Web Audio sonst ab → `navigator.audioSession.type = 'playback'` (Safari ab 16.4). Bewusst **kein** dauerhaft laufendes stilles `<audio>` (würde eine Medien-Benachrichtigung zeigen).
+  - Kontext ist nach App-/Tab-Wechsel oft `suspended`/`interrupted` → `visibilitychange` und jedes `play()` rufen `resume()` auf (der verpasste Ton geht verloren, der nächste klappt).
+  - Zu leise: Master `0,45 → 1,0`, dahinter ein `DynamicsCompressor` (kein Übersteuern); Handylautsprecher geben tiefe/leise Töne kaum wieder.
+  - Ton-Knopf: nach dem Einschalten Hörprobe erst nach `resume()`.
+  - **Auf echtem iOS/Android weiter ungeprüft** – falls es immer noch stumm ist: Gerät/Browser, Stumm-Schalter, Ton-Knopf-Symbol (durchgestrichen?) erfragen.
+- **Countdown-Ton neu** (`tick(c, n)`, `tickHigh(c, n)`, `n` = verbleibende Sekunden): heller, runder Piep (Sinus + Oberton) einmal pro Sekunde, wird bis 1 s Rest etwas höher; letzte 3 s
+  Doppel-Piep, letzte Sekunde ein langer, hoher Ton. **Original-GeoGuessr-Ton nicht verwendet** (urheberrechtlich geschützt, deshalb selbst synthetisiert, nur „ähnlich im Charakter“).
+  Das Spiel-Intervall `tickTimer` läuft jetzt alle 100 ms (vorher 250 ms), damit die Piepser sauber im Sekundentakt sitzen.
+- **Zeitlimit Solo „am Handy nicht da, am PC schon“ – kein Fehler:** Die Einstellungen aus dem Erstellen-Dialog werden **pro Gerät/Browser** in `localStorage` (`geoquest:settings:<modus>`) gemerkt.
+  Solo-Standard ist `time_limit_s = 0` („Kein Zeitlimit“, `DEFAULTS` in `js/settings-form.js`). Wer am PC einmal ein Limit eingestellt hat, hat es dort gespeichert; das Handy startet mit dem Standard.
+  Der Server übernimmt den Wert 1:1 (`_clean_settings`). Falls gewünscht: Solo-Standard auf z. B. 120 s setzen oder die Einstellung am Konto statt am Gerät speichern (bräuchte Migration).
+- Getestet (Playwright, Handy-Kontext mit Touch, Test-Seite mit echtem `AudioContext` und Zähler für Oszillatoren; Skript nicht im Repo): vor der ersten Geste kein Kontext/kein Ton und keine Konsolenwarnung,
+  nach Tap `running`, Ton-Knopf schaltet stumm/an mit Hörprobe, `tick`/`tickHigh`/`alarm` erzeugen je die erwartete Zahl Töne. Spielansicht nur per Syntaxprüfung (Mocks aus früheren Schritten liegen nicht mehr vor).
+

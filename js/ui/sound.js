@@ -10,10 +10,19 @@ import { html } from './dom.js';
 import { icon } from './icons.js';
 
 const KEY = 'geoquest:sound';
-const VOLUME = 0.45;
+// Handylautsprecher geben leise/tiefe Töne kaum wieder: lauterer Master, dahinter ein Kompressor (kein Übersteuern).
+const VOLUME = 1;
 let ctx = null;
 let master = null;
 let noiseBuf = null;
+
+/**
+ * iOS: Der Stumm-Schalter am Gerät schaltet Web Audio sonst komplett aus. `navigator.audioSession.type = 'playback'`
+ * (Safari ab 16.4) stellt die Sitzung auf „Wiedergabe“ – dann kommt auch bei Stumm-Schalter Ton.
+ */
+function playbackSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* nicht überall da */ }
+}
 
 export function isMuted() {
   try { return localStorage.getItem(KEY) === 'off'; } catch { return false; }
@@ -36,20 +45,43 @@ function create() {
   }
   master = ctx.createGain();
   master.gain.value = isMuted() ? 0 : VOLUME;
-  master.connect(ctx.destination);
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.15;
+  master.connect(comp).connect(ctx.destination);
   return ctx;
 }
 
+/** Läuft in jeder Nutzer-Geste: Kontext anlegen/aufwecken und – wichtig für iOS – einmal Stille abspielen. */
 function unlock() {
   if (isMuted()) return;
+  playbackSession();
   const c = create();
-  if (c && c.state === 'suspended') c.resume().catch(() => {});
+  if (!c) return;
+  if (c.state !== 'running') c.resume().catch(() => {});
+  // iOS schaltet den Kontext erst frei, wenn in einer Geste wirklich etwas gespielt wurde
+  if (!unlock.primed) {
+    unlock.primed = true;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = c.createBuffer(1, 1, 22050);
+      src.connect(c.destination);
+      src.start(0);
+    } catch { /* egal */ }
+  }
 }
-for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, unlock, { capture: true, passive: true });
+// pointerdown allein zählt auf iOS nicht als Geste für Audio – deshalb auch touchstart/touchend/click.
+for (const ev of ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(ev, unlock, { capture: true, passive: true });
+}
+// Nach Tab-/App-Wechsel oder Anruf ist der Kontext oft „suspended“/„interrupted“ → bei Rückkehr wieder aufwecken.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ctx && ctx.state !== 'running' && !isMuted()) ctx.resume().catch(() => {});
+});
 
-/** Nur spielen, wenn der Kontext schon (durch eine Geste) läuft. */
+/** Nur spielen, wenn der Kontext läuft; sonst aufwecken versuchen (klappt nach einer Geste, der Ton geht dann verloren). */
 function ready() {
-  if (!ctx || isMuted() || ctx.state !== 'running') return null;
+  if (!ctx || isMuted()) return null;
+  if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return null; }
   return ctx;
 }
 
@@ -104,9 +136,28 @@ const SOUNDS = {
     noise(c, { dur: 0.45, vol: 0.18, freq: 300, to: 2400 });
     [523, 659, 784].forEach((f, i) => tone(c, { freq: f, type: 'triangle', at: 0.18 + i * 0.07, dur: 0.35, vol: 0.22 }));
   },
-  /** Letzte Sekunden: Ticken (ab 3 s höher). */
-  tick(c) { tone(c, { freq: 1050, type: 'square', dur: 0.04, vol: 0.12 }); },
-  tickHigh(c) { tone(c, { freq: 1500, type: 'square', dur: 0.06, vol: 0.18 }); },
+  /**
+   * Countdown (ähnlich dem „Piep“ im Duell-Countdown anderer Geo-Spiele, aber selbst gebaut):
+   * jede Sekunde ein heller, runder Piep (Sinus + Oberton, kurzer Anschlag), je näher das Ende, desto höher.
+   * `n` = verbleibende Sekunden (1 = letzte).
+   */
+  tick(c, n = 10) {
+    const f = 880 + (10 - Math.min(10, n)) * 22; // 880 Hz → ~1080 Hz
+    tone(c, { freq: f, dur: 0.11, vol: 0.5, attack: 0.003 });
+    tone(c, { freq: f * 2, dur: 0.07, vol: 0.14, attack: 0.002 });
+  },
+  /** Letzte drei Sekunden: dringlicher – Doppel-Piep, die letzte Sekunde als langer, hoher Ton. */
+  tickHigh(c, n = 3) {
+    const f = 1320;
+    if (n <= 1) {
+      tone(c, { freq: 1760, dur: 0.38, vol: 0.5, attack: 0.004 });
+      tone(c, { freq: 3520, dur: 0.2, vol: 0.14, attack: 0.003 });
+      return;
+    }
+    tone(c, { freq: f, dur: 0.09, vol: 0.5, attack: 0.003 });
+    tone(c, { freq: f, at: 0.14, dur: 0.09, vol: 0.5, attack: 0.003 });
+    tone(c, { freq: f * 2, dur: 0.06, vol: 0.12, attack: 0.002 });
+  },
   /** Gegner hat getippt – Countdown läuft: Alarm. */
   alarm(c) {
     [0, 0.16].forEach((at) => {
@@ -170,5 +221,9 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest?.('[data-sound-toggle]');
   if (!btn) return;
   setMuted(!isMuted());
-  if (!isMuted()) { unlock(); play('pin'); }
+  if (!isMuted()) {
+    unlock();
+    // Kontext läuft evtl. erst nach resume(): danach als Hörprobe ein Ton
+    if (ctx) ctx.resume().then(() => play('pin')).catch(() => {});
+  }
 });
