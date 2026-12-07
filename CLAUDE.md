@@ -564,7 +564,7 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   - Texte: `**fett**` wird zu `<strong>` (Rest escaped). **Nur sichere Fakten** eintragen – falsche Lern-Tipps sind schlimmer als keine.
 - **Bilder:** selbst hosten unter `img/guide/` (JPG, ~440 px breit), in den Daten `img: { src, alt, caption, credit }`; `credit` (Urheber + Lizenz) ist Pflicht und steht unter dem Bild.
   Fremdbilder nie direkt verlinken (DSGVO). Bisher nur `img/guide/de-leitpfosten.jpg` – **Foto von Noah geschickt**, beschriftet „Foto: eigene Aufnahme (Geoquest)“
-  (**von Noah noch bestätigen lassen, dass es sein eigenes Foto ist**; sonst Quelle/Lizenz eintragen). Länder ohne Bild zeigen „Foto folgt“.
+  – **laut Noah von Wikimedia Commons**, genaue Datei-Seite fehlt noch; Beschriftung vorläufig „Foto: Wikimedia Commons (Urheber und Lizenz werden nachgetragen)“. Sobald der Link da ist: Urheber + Lizenz (z. B. CC BY-SA 4.0) in `credit` und in `THIRD_PARTY.md` eintragen; ist die Lizenz nicht frei, Foto entfernen. Länder ohne Bild zeigen „Foto folgt“.
 - **Wikimedia Commons ging nicht:** Die API antwortete aus der Cloud-Umgebung nur mit „too many requests“ (Rate-Limit für die gemeinsame Proxy-Adresse). Dafür wurde eine eigene
   Umgebung „Geoquest“ (Hosts commons.wikimedia.org, upload.wikimedia.org) angelegt – kann Noah löschen, wenn sie nicht gebraucht wird. Bilder also von Noah schicken lassen
   (mit Herkunft) oder er lädt freie Bilder selbst von Commons und gibt den Link/Lizenz mit.

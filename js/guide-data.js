@@ -76,7 +76,7 @@ export const BASICS = [
       'Die weißen Pfosten am Straßenrand sehen in fast jedem Land anders aus – Form, Farbe des Bandes und Reflektor verraten viel.',
       'Beispiel Deutschland: weiß, oben **schräges schwarzes Band** mit länglichem Reflektor. Mehr Länder folgen, sobald wir Fotos haben.',
     ],
-    img: { src: 'img/guide/de-leitpfosten.jpg', alt: 'Deutscher Leitpfosten: weißer Pfosten mit schrägem schwarzem Band und länglichem Reflektor', caption: 'Leitpfosten in Deutschland', credit: 'Foto: eigene Aufnahme (Geoquest)' },
+    img: { src: 'img/guide/de-leitpfosten.jpg', alt: 'Deutscher Leitpfosten: weißer Pfosten mit schrägem schwarzem Band und länglichem Reflektor', caption: 'Leitpfosten in Deutschland', credit: 'Foto: Wikimedia Commons (Urheber und Lizenz werden nachgetragen)' },
   },
 ];
 
@@ -88,7 +88,7 @@ export const COUNTRIES = [
   {
     code: 'DE', name: 'Deutschland', region: 'Europa', drive: 'rechts', tld: '.de', lang: 'Deutsch',
     facts: ['Leitpfosten weiß mit **schrägem schwarzem Band** und Reflektor', 'Ortsschilder **gelb**', 'Autobahnschilder **blau**, Bundesstraßen **gelb**', 'Kennzeichen weiß mit blauem EU-Streifen', 'Mittellinien weiß'],
-    img: { src: 'img/guide/de-leitpfosten.jpg', alt: 'Deutscher Leitpfosten', caption: 'Leitpfosten', credit: 'Foto: eigene Aufnahme (Geoquest)' },
+    img: { src: 'img/guide/de-leitpfosten.jpg', alt: 'Deutscher Leitpfosten', caption: 'Leitpfosten', credit: 'Foto: Wikimedia Commons (Urheber und Lizenz werden nachgetragen)' },
   },
   {
     code: 'AT', name: 'Österreich', region: 'Europa', drive: 'rechts', tld: '.at', lang: 'Deutsch',
