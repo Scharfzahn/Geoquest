@@ -732,3 +732,7 @@
   .game--play .game__sound { display: none; }
   .game--play .game__tool--sound { display: grid; }
 }
+/* Offenes Bottom-Sheet: das Bild endet darüber – der Knopf würde sonst Googles Logo verdecken. */
+@media (max-width: 420px) {
+  .game--play:has(.guess-map[data-open="true"]) .game__tool--sound { display: none; }
+}
