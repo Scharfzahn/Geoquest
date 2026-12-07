@@ -133,7 +133,7 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 
 - [x] Schulplaner: Partner-Anmeldung (Branch `claude/geoquest-anmeldung`)
 - [x] Supabase: Schema, RLS, Spiellogik (getestet), Edge Function `schulplaner-login`
-- [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`)
+- [x] Frontend 1: Gerüst, Design-System (Farben, freie Schrift, Buttons, Karten), eigenes Logo + SVG-Icons (Vorschau: `#/styleguide`). Link „Design-System“ nur noch in der Fußzeile (seit 07.12. nicht mehr im Menü)
 - [x] Frontend 2: Login (Twitch + Schulplaner), Startseite, Profil
 - [x] Frontend 3: Spielansicht (Street View, Guess-Karte, Timer, Kompass), Ergebnis-Screen (Linie, Punkte-Balken, Pin-Drop), Endabrechnung, Solo komplett spielbar
 - [x] Frontend 4: Lobby/Party in Echtzeit, Rangliste, Podium (Stand: siehe unten)
