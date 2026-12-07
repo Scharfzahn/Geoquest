@@ -133,6 +133,15 @@ export function mount(root) {
       </section>
 
       ${joinSection()}
+
+      <a class="card card--interactive guide-teaser" href="#/lernen">
+        <span class="card__icon card__icon--green">${icon('compass', { cls: 'icon--lg' })}</span>
+        <div>
+          <h2 class="card__title">Lernen</h2>
+          <p class="card__text">Sonne, Fahrseite, Schrift, Leitpfosten: Woran du Länder erkennst.</p>
+        </div>
+        ${icon('play', { cls: 'icon--sm guide-teaser__go' })}
+      </a>
     </div>`);
 
   // Spiel erstellen

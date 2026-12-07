@@ -141,6 +141,7 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 - [x] Deployment (GitHub Actions → Pages), README, Mobil-Layout, Feinschliff (Stand: siehe „Stand nach Schritt 6“)
 - [x] Teams (Team-Duell + Party mit Teams), getestet (siehe „Teams“)
 - [x] Ergebnis-Kamerafahrt (Vektor, Van Wijk), Überblenden Street View → Karte, heller Start-Gong (siehe Nachtrag 07.12., 5. Runde)
+- [x] Lern-Seite `#/lernen` (Grundlagen + Länder-Steckbriefe, Fotos unter `img/guide/`, siehe Nachtrag 07.12., 6. Runde)
 - [x] Neues Logo (App-Icon mit Weltkugel + Pin, nach Logo-Board; `img/logo*.svg`, Favicon, PWA-Icons, og-image; auch im Schulplaner-Repo als `public/img/partner/geoquest.svg`, Branch `claude/geoquest-logo`)
 
 ## Frontend-Konventionen (geplant)
@@ -551,3 +552,21 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
 - Getestet (Playwright; Supabase per `page.route` gemockt mit gepflanzter Sitzung, Google-Maps-Mock mit `moveCamera`/`AdvancedMarkerElement`; Skripte nicht im Repo): Solo 1280×800, Duell 390×844 und 740×360,
   Solo 360×740 reduziert – Street View bleibt bis zum Überblenden liegen und wird danach entfernt, 161 Kamera-Bilder (max. 0,11 Zoomstufen pro Bild), Pins als AdvancedMarker, Punkte = Datenbank,
   kein seitliches Scrollen, keine Konsolenfehler; Gong/Tick/Glocke mit echtem `AudioContext` ohne Fehler. **Nicht** geprüft: echte Google-Vektorkarte (Bildrate auf dem Handy), Klang auf echten Geräten.
+
+
+## Nachtrag: Lern-Seite „Lernen“ (07.12., 6. Runde)
+
+- Noahs Wunsch: eigene Seite mit Guides („wenn die Sonne da ist, ist es da“, „Leitpfosten in Deutschland sehen so aus“ + Bild).
+- **Route `#/lernen`** (öffentlich, kein Login nötig): `js/views/guide.js`, Inhalte in **`js/guide-data.js`** (`BASICS` = Grundlagen, `COUNTRIES` = Länder-Steckbriefe).
+  Erreichbar über Menü „Lernen“ und Kasten `.guide-teaser` unten auf der Startseite. CSS-Block „Lernen“ am Ende von `css/pages.css` (Karten als CSS-Spalten).
+  - Grundlagen: Sonne/Schatten (eigene SVG-Skizze Nord-/Südhalbkugel), Fahrseite, Schrift/Sonderzeichen, Domains, Kennzeichen, Mittellinien, Leitpfosten.
+  - 19 Länder (DE, AT, CH, FR, NL, PL, NO, SE, GB, IE, RU, US, CA, BR, JP, TH, AU, NZ, ZA): Fahrseite, Domain, Sprache, kurze Merkmale; Suche (durchsucht auch die Merkmale, z. B. „gelb“) + Regionsfilter.
+  - Texte: `**fett**` wird zu `<strong>` (Rest escaped). **Nur sichere Fakten** eintragen – falsche Lern-Tipps sind schlimmer als keine.
+- **Bilder:** selbst hosten unter `img/guide/` (JPG, ~440 px breit), in den Daten `img: { src, alt, caption, credit }`; `credit` (Urheber + Lizenz) ist Pflicht und steht unter dem Bild.
+  Fremdbilder nie direkt verlinken (DSGVO). Bisher nur `img/guide/de-leitpfosten.jpg` – **Foto von Noah geschickt**, beschriftet „Foto: eigene Aufnahme (Geoquest)“
+  (**von Noah noch bestätigen lassen, dass es sein eigenes Foto ist**; sonst Quelle/Lizenz eintragen). Länder ohne Bild zeigen „Foto folgt“.
+- **Wikimedia Commons ging nicht:** Die API antwortete aus der Cloud-Umgebung nur mit „too many requests“ (Rate-Limit für die gemeinsame Proxy-Adresse). Dafür wurde eine eigene
+  Umgebung „Geoquest“ (Hosts commons.wikimedia.org, upload.wikimedia.org) angelegt – kann Noah löschen, wenn sie nicht gebraucht wird. Bilder also von Noah schicken lassen
+  (mit Herkunft) oder er lädt freie Bilder selbst von Commons und gibt den Link/Lizenz mit.
+- Getestet (Playwright, Supabase gemockt): 1280×800, 360×740, 390×844 (reduziert) – 19 Länder, Suche, Regionsfilter, „Kein Land gefunden“, Bild lädt, kein seitliches Scrollen, keine Konsolenfehler;
+  Startseite (360 px) mit Kasten → `#/lernen`, Menü zeigt „Lernen“.
