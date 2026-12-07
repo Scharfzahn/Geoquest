@@ -495,3 +495,14 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   (Zählen, Gewinner/Verlierer, Unentschieden = keine Schadenszahl, Gewinn), 390/1280/740×360/360 reduziert ohne seitliches Scrollen und Konsolenfehler, Tick/Glocke erzeugen je 5 Oszillatoren. **Nicht** getestet: komplette
   Spielansicht gegen Supabase-Mock (liegt nicht mehr vor), echter Google-Maps-Zoom (Animation der Stufen), Klang auf echten Geräten.
 
+
+## Nachtrag: Start-Gong, leisere Ticks (07.12., 3. Runde)
+
+- Noah hat eine iPhone-Bildschirmaufnahme (Solo, 30 s Limit) geschickt: **Ton kommt auf dem iPhone an** (Pin-Plopp, Ticks). Die Aufnahme enthielt noch den **ersten** Umbau (Piep ~900 Hz, steigt je Sekunde um ~24 Hz, roter Rand ab ~10 s),
+  nicht den Klick-mit-Nachklang-Tick vom Commit 4debea0 (GitHub Pages zeigt nur `main`, Noah mergt selbst). Sein Eindruck: das Original (GeoGuessr-Aufnahme) klingt „geiler“, am Anfang sei „noch so ein Gong“, die Animation dort „cleaner“.
+- **Messung am Vorbild-Video** (Band >2,5 kHz): der **erste Schlag** des Countdowns (1,02 s) ist ~15–20 dB lauter als die folgenden Ticks und klingt ~0,5–1 s nach; die Schlussglocke bei 0 ist genauso laut wie der Start-Gong (~0,65 s bis −20 dB); normale Ticks klingen nur 40–190 ms nach.
+- **Umgesetzt (`js/ui/sound.js`, `views/game.js`):** neuer Ton `gong` (Klick + tiefe Glocke 415/830 Hz + Partiale 1,25–4,2 kHz, bis 2,2 s Ausklang), gespielt als **erster Schlag**, wenn der Countdown bei ≥ 13 s Rest einsetzt (Duell: Gegner hat getippt; sonst 15 s vor Zeitablauf);
+  danach Ticks, jetzt **kürzer und leiser im Nachklang** (~0,28 s, Partiale ~⅔ so laut). Kürzere Limits (< 13 s) starten ohne Gong. Schlussglocke `timeUp` unverändert.
+- **Offen:** „Animation cleaner“ ist noch nicht konkretisiert (Ergebnis-Übergang? Treffer? Karte?) – bei Noah nachfragen. Fließender Kamera-Zoom bräuchte eine Vektor-Karten-ID (`googleMapId` in `js/config.js`, Rückfall = Zoomstufen); Noah hat sich dazu noch nicht entschieden.
+- Getestet: Handy-Kontext, `gong` erzeugt 7 Oszillatoren, alle Töne ohne Konsolenfehler; Zusammenspiel in der Spielansicht nur per Syntaxprüfung.
+

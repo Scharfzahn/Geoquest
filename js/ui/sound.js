@@ -146,11 +146,22 @@ const SOUNDS = {
     const k = n <= 3 ? 1 : 0.75;
     noise(c, { dur: 0.012, vol: 0.5 * k, freq: 1800, filter: 'highpass' });
     tone(c, { freq: 190, to: 95, dur: 0.05, vol: 0.45 * k, attack: 0.002 });
-    [[1800, 0.3], [2650, 0.22], [3550, 0.14], [4600, 0.08]].forEach(([f, v], i) => {
-      tone(c, { freq: f, dur: 0.42 - i * 0.06, vol: v * k, attack: 0.002 });
+    // Nachklang kurz und leise (Messung am Vorbild: Ticks ~15 dB leiser als Start-Gong und Schlussglocke, ~0,2 s)
+    [[1800, 0.2], [2650, 0.15], [3550, 0.09], [4600, 0.05]].forEach(([f, v], i) => {
+      tone(c, { freq: f, dur: 0.28 - i * 0.05, vol: v * k, attack: 0.002 });
     });
   },
   tickHigh(c, n = 3) { SOUNDS.tick(c, n); },
+  /**
+   * Start des Countdowns (Duell: Gegner hat getippt; sonst 15 s vor Schluss): lauter, tiefer Gong mit langem Ausklang.
+   * Im Vorbild ist der erste Schlag ~15 dB lauter als die folgenden Ticks und klingt ~1 s nach.
+   */
+  gong(c) {
+    noise(c, { dur: 0.02, vol: 0.55, freq: 1500, filter: 'highpass' });
+    [[415, 0.5, 2.2], [830, 0.45, 1.9], [1250, 0.25, 1.4], [1650, 0.3, 1.5], [2500, 0.22, 1.1], [3300, 0.15, 0.8], [4200, 0.1, 0.6]].forEach(([f, v, d]) => {
+      tone(c, { freq: f, dur: d, vol: v, attack: 0.002 });
+    });
+  },
   /** Gegner hat getippt – Countdown läuft: Alarm. */
   alarm(c) {
     [0, 0.16].forEach((at) => {

@@ -598,7 +598,11 @@ class GameView {
     }
     // (Ein eigener Alarm-Ton beim Start des Duell-Countdowns entfällt: das Ticken genügt, wie im Vorbild.)
     const secs = on ? Math.ceil(ms / 1000) : null;
-    if (secs != null && secs !== this.lastTick) play(secs <= 3 ? 'tickHigh' : 'tick', secs);
+    if (secs != null && secs !== this.lastTick) {
+      // Erster Schlag des Countdowns (nur wenn er wirklich bei vollen 15 s beginnt): Gong, danach Ticks
+      if (this.lastTick == null && secs >= DANGER_MS / 1000 - 2) play('gong');
+      else play(secs <= 3 ? 'tickHigh' : 'tick', secs);
+    }
     this.lastTick = secs;
   }
 
