@@ -620,3 +620,16 @@ Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede 
   Screenshot dort abgelehnt (`saveShot`); „Zufälliger Ort“ nutzt `findLocation({ sample, accept })` (bei „nur“: Punkte aus den Ländern, 60 Versuche). Abstimmung: Land des Bildes steht beim Namen, rot bei Regelverstoß.
 - **Getestet:** SQL (Bereinigung), Lookup mit Node (Berlin, Wien, Zürich, Tokio, Guayana = FR …, 0,2 ms je Abfrage), Einstellungsformular in Playwright (Modi, Chips, Suche, Erdteile, Leeren, ohne Konsolenfehler, 420 px).
   **Nicht** getestet: Spielansicht mit Regel gegen echtes Google (Grenzrückkehr, Toasts), Zufallsort in kleinen Ländern (Trefferquote hängt von der Abdeckung ab).
+
+### Nachtrag: Bingo – Limit je Land, Nachspielzeit, Zurück zum Bild, Gleichstand (11.12., 2. Runde)
+
+- **Rückmeldung Noah:** (1) „nur 3 mal in Deutschland, sonst muss man was löschen“, (2) „in den letzten Sekunden ging das Eintragen nicht mehr“, (3) von der Karte kam man nicht mehr zum Street-View-Bild zurück, (4) bei gleichen Punkten stand nur „Noah gewinnt“.
+- **Limit je Land:** `settings.max_per_country` (0 = unbegrenzt, 1–25; UI „Bilder pro Land“ 0/1/2/3/5). Wird **im Browser** durchgesetzt (`PlayPhase.saveShot`: Land über `countryAt`, eigene Bilder im selben Land ohne den ersetzten Begriff zählen; bei Erreichen Toast + nichts gespeichert,
+  Bild im Feld antippen = löschen). Plakette oben zeigt „höchstens n je Land · Hier: Land“, der Zuordnen-Dialog zeigt „du hast x von n aus <Land>“, im Feld-Dialog steht das Land je Bild; beim Abstimmen steht das Land beim Namen.
+  Die Länderdaten werden geladen, sobald Länderregel **oder** Limit aktiv ist (`needShapes`). Revanche übernimmt Länderregel + Limit.
+- **Nachspielzeit:** Migration `20261211000010_bingo_limits.sql` (MCP `geoquest_bingo_limits`, angewendet, lokal getestet): `bingo_shot` nimmt Bilder bis **8 s** nach `ends_at` an (vorher 3 s), `bingo_end_play` (ohne Force) beendet die Suche frühestens **10 s** nach `ends_at` (vorher 2 s);
+  der Zähler zeigt nach 0:00 „Nachspielzeit“, die Client-Schleife `endIfDue` wartet bis zu 25 s. Vermutete Ursache des Fehlers: Server hat nach 3 s abgelehnt bzw. nach 2 s auf Abstimmung umgeschaltet (Dialog schloss sich) – **nicht** am echten Gerät nachgestellt.
+- **Zurück zum Bild:** Knopf „Zurück zum Bild“ (`data-act="resume"`, nur sichtbar, wenn die Karte offen ist und schon ein Panorama geöffnet wurde: `data-pano="true"`) ruft `sv.setVisible(true)` – dasselbe Panorama, gleiche Blickrichtung. Escape bzw. „Zur Karte“ blendet es weiter aus.
+- **Gleichstand:** `ResultPhase.places()` – gleiche Punkte = gleicher Platz (1, 1, 3 …), alle auf Platz 1 bekommen die Krone, Überschrift „Gleichstand: du teilst Platz 1 mit …“ bzw. „Gleichstand: A und B sind vorn“; Reihenfolge innerhalb des Platzes weiter nach Begriffen/Beitritt.
+  `games.winner_id` bleibt ein einzelner Spieler (nur Anzeige hängt nicht mehr daran).
+- **Getestet:** SQL (Limit-Bereinigung, Annahme nach 5 s, Ablehnung nach 9 s, Spielende nach 11 s), Einstellungsformular (Playwright), Plätze-Formel. **Nicht** im Browser getestet: Spielansicht (Limit-Toast, „Zurück zum Bild“, Gleichstand-Anzeige) – Mocks liegen nicht mehr vor.

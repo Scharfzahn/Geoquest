@@ -195,7 +195,24 @@ class PlayPhase {
     this.handles = [];
     this.lastTickSec = null;
     this.rule = makeCountryRule(view.game.settings);
+    this.maxPer = Math.max(0, Math.round(Number(view.game.settings?.max_per_country) || 0));
+    this.needShapes = this.rule.active || this.maxPer > 0;
     this.lastOk = null;
+  }
+
+  /** Text der Plakette oben: Regel, Limit pro Land und (im Street View) das aktuelle Land. */
+  ruleText(code) {
+    const parts = [];
+    if (this.rule.active) parts.push(this.rule.describe(3));
+    if (this.maxPer) parts.push(`höchstens ${this.maxPer} je Land`);
+    if (code !== undefined) parts.push(`Hier: ${code ? countryName(code) : 'unbekanntes Gebiet'}`);
+    return parts.join(' · ');
+  }
+
+  /** Meine Bilder im Land `code` (ohne den Begriff `exceptTerm`, der gerade ersetzt würde). */
+  shotsInCountry(code, exceptTerm = -1) {
+    if (!code) return [];
+    return this.v.st.shots.filter((s) => s.user_id === this.v.me && s.term_idx !== exceptTerm && countryAt(s.lat, s.lng) === code);
   }
 
   $(sel) { return $(sel, this.el); }
@@ -205,16 +222,18 @@ class PlayPhase {
     this.el = document.createElement('div');
     this.el.className = 'bingo bingo--play';
     this.el.dataset.street = 'false';
+    this.el.dataset.pano = 'false';
     render(this.el, html`
       <div class="bingo__map" id="b-map"></div>
       <div class="bingo__loading" id="b-loading" role="status"><span class="spinner"></span><span id="b-loading-text">Karte wird geladen …</span></div>
       <div class="bingo__flash" aria-hidden="true"></div>
-      ${this.rule.active ? html`<div class="bingo__rule" id="b-rule" role="status">${icon('flag', { cls: 'icon--sm' })}<span id="b-rule-text">${this.rule.describe()}</span></div>` : ''}
+      ${this.needShapes ? html`<div class="bingo__rule" id="b-rule" role="status">${icon('flag', { cls: 'icon--sm' })}<span id="b-rule-text">${this.ruleText()}</span></div>` : ''}
       ${hudMarkup({
         mid: html`<span class="timer" id="timer" role="timer" aria-label="Verbleibende Zeit">${icon('clock')}<span id="timer-text">–:––</span></span>`,
         end: html`<button class="btn btn--secondary btn--sm bingo__cardbtn" type="button" data-act="card">${icon('grid', { cls: 'icon--sm' })}<span id="b-count">0 / ${v.grid ** 2}</span></button>`,
       })}
       <div class="bingo__tools">
+        <button class="btn btn--primary" type="button" data-act="resume" data-when="map" id="b-resume">${icon('return')} Zurück zum Bild</button>
         <button class="btn btn--secondary" type="button" data-act="random" data-when="map">${icon('compass')} Zufälliger Ort</button>
         <button class="btn btn--secondary" type="button" data-act="back" data-when="street">${icon('map')} Zur Karte</button>
       </div>
@@ -258,7 +277,7 @@ class PlayPhase {
       const maps = await loadMaps();
       if (this.dead) return;
       this.maps = maps;
-      if (this.rule.active) {
+      if (this.needShapes) {
         try { await loadCountryShapes(); } catch (err) {
           console.warn('Ländergrenzen', err);
           toast.error('Die Länderprüfung konnte nicht geladen werden – die Regel wird nur von den anderen beim Abstimmen geprüft.', { title: 'Länder', duration: 6000 });
@@ -289,7 +308,7 @@ class PlayPhase {
         if (vis) this.$('#b-hint')?.setAttribute('hidden', '');
       }));
       this.handles.push(map.addListener('click', (e) => this.onMapClick(e)));
-      if (this.rule.active) this.handles.push(sv.addListener('position_changed', () => this.checkPosition()));
+      if (this.needShapes) this.handles.push(sv.addListener('position_changed', () => this.checkPosition()));
       this.handles.push(map.addListener('tilesloaded', () => this.$('#b-loading')?.remove()));
       setTimeout(() => this.$('#b-loading')?.remove(), 2500);
     } catch (err) {
@@ -336,7 +355,7 @@ class PlayPhase {
     return false;
   }
 
-  /** Im Street View weitergelaufen: Grenze zu einem nicht erlaubten Land → zurück zum letzten erlaubten Bild. */
+  /** Im Street View weitergelaufen: Grenze zu einem nicht erlaubten Land → zurück zum letzten erlaubten Bild; Plakette aktualisieren. */
   checkPosition() {
     const sv = this.sv;
     const pos = sv?.getPosition();
@@ -346,7 +365,7 @@ class PlayPhase {
     if (this.rule.allows(pos.lat(), pos.lng())) {
       this.lastOk = { pano: sv.getPano(), latLng: pos };
       this.$('#b-rule')?.classList.remove('is-bad');
-      if (text) text.textContent = `${this.rule.describe(3)}${c ? ` · Hier: ${countryName(c)}` : ''}`;
+      if (text) text.textContent = this.ruleText(c);
       return;
     }
     if (this.lastOk?.pano && this.lastOk.pano !== sv.getPano()) {
@@ -356,13 +375,14 @@ class PlayPhase {
       toast.error(`Hier${where} darfst du nicht suchen – du bleibst im erlaubten Bereich.`, { title: 'Landesgrenze', duration: 3500 });
     } else {
       this.$('#b-rule')?.classList.add('is-bad');
-      if (text) text.textContent = `${this.rule.describe(3)} · Hier: ${c ? countryName(c) : 'nicht erlaubt'}`;
+      if (text) text.textContent = this.ruleText(c ?? null);
     }
   }
 
   openPano(pano, latLng) {
     const sv = this.sv;
     this.lastOk = { pano, latLng: latLng ?? null };
+    this.el.dataset.pano = 'true';
     sv.setPano(pano);
     sv.setPov({ heading: 0, pitch: 0 });
     sv.setZoom(1);
@@ -406,7 +426,8 @@ class PlayPhase {
       box.classList.remove('is-urgent');
       return;
     }
-    this.$('#timer-text').textContent = fmtClock(ms);
+    // Nachspielzeit: der Server nimmt noch ein paar Sekunden lang Bilder an
+    this.$('#timer-text').textContent = ms > 0 ? fmtClock(ms) : 'Nachspielzeit';
     box.classList.toggle('is-urgent', ms <= 60000);
     const sec = Math.ceil(ms / 1000);
     if (ms > 0 && ms <= 10000 && sec !== this.lastTickSec) { this.lastTickSec = sec; play('tick', sec); }
@@ -417,7 +438,7 @@ class PlayPhase {
     if (this.ending || this.dead) return;
     this.ending = true;
     try {
-      for (let i = 0; i < 12 && !this.dead; i++) {
+      for (let i = 0; i < 25 && !this.dead; i++) {
         const g = await rpc('bingo_end_play', { p_game_id: this.v.game.id, p_force: false });
         if (g?.status !== 'playing') break;
         await sleep(1000);
@@ -446,6 +467,7 @@ class PlayPhase {
     else if (act === 'card') this.openCard('view');
     else if (act === 'shot') this.openCard('assign');
     else if (act === 'back') this.sv?.setVisible(false);
+    else if (act === 'resume') this.sv?.setVisible(true);
     else if (act === 'random') this.randomPlace(b);
   };
 
@@ -474,12 +496,30 @@ class PlayPhase {
     const assign = this.cardMode === 'assign';
     render(box, html`
       ${assign ? html`<p class="muted">Tippe den Begriff an, den dein Bild zeigt. Hat er schon ein Bild, wird es ersetzt.</p>` : ''}
-      ${boardMarkup({ grid, terms: v.terms, state: (i) => (found.has(i) ? 'found' : ''), line: lineCells })}
+      ${assign && this.maxPer ? this.limitHint() : ''}
+      ${boardMarkup({
+        grid, terms: v.terms, state: (i) => (found.has(i) ? 'found' : ''), line: lineCells,
+        extra: (i) => {
+          if (!this.maxPer) return '';
+          const sh = v.st.shots.find((x) => x.user_id === v.me && x.term_idx === i);
+          const c = sh ? countryAt(sh.lat, sh.lng) : undefined;
+          return c ? html`<span class="bingo-cell__votes">${countryName(c)}</span>` : '';
+        },
+      })}
       <p class="bingo-sum"><strong>${found.size} / ${grid * grid}</strong> Begriffe · <strong>${lines.length}</strong> ${lines.length === 1 ? 'Linie' : 'Linien'} · <strong>${bingoPoints(grid, found)}</strong> Punkte (vorläufig, die anderen stimmen noch ab)</p>
       <div class="dialog__actions" style="margin-top:0">
         <button type="button" class="btn btn--ghost" data-close>${assign ? 'Abbrechen' : 'Weitersuchen'}</button>
         ${assign ? '' : html`<button type="button" class="btn btn--success" data-act="done">${icon('check')} Ich bin fertig</button>`}
       </div>`);
+  }
+
+  /** Zeile im Dialog: wie viele Bilder habe ich schon aus dem Land, in dem ich gerade stehe? */
+  limitHint() {
+    const pos = this.sv?.getPosition();
+    const c = pos ? countryAt(pos.lat(), pos.lng()) : undefined;
+    if (!c) return '';
+    const n = this.shotsInCountry(c).length;
+    return html`<p class="muted small">Land hier: <strong>${countryName(c)}</strong> – du hast ${n} von höchstens ${this.maxPer} Bildern aus diesem Land${n >= this.maxPer ? ' (voll: ersetze ein Bild aus diesem Land oder lösche eins)' : ''}.</p>`;
   }
 
   onCardClick = async (e) => {
@@ -498,6 +538,16 @@ class PlayPhase {
     const pano = sv?.getPano();
     if (!sv || !pos || !pano) { toast.error('Es ist gerade kein Street-View-Bild offen.'); return; }
     if (!this.allowedAt(pos)) return;
+    if (this.maxPer) {
+      const c = countryAt(pos.lat(), pos.lng());
+      const mine = this.shotsInCountry(c, i);
+      if (c && mine.length >= this.maxPer) {
+        const names = mine.map((x) => `„${this.v.terms[x.term_idx]}“`).join(', ');
+        toast.error(`Du hast schon ${mine.length} Bilder aus ${countryName(c)} (${names}). Lösche zuerst eins im Bingo-Feld (Bild antippen) oder suche in einem anderen Land.`, { title: `Höchstens ${this.maxPer} je Land`, duration: 7000 });
+        cell.classList.remove('is-loading');
+        return;
+      }
+    }
     const pov = sv.getPov();
     this.saving = true;
     cell.classList.add('is-loading');
@@ -706,9 +756,10 @@ class VotePhase {
     };
     document.addEventListener('keydown', this.onKey);
     this.rule = makeCountryRule(v.game.settings);
+    this.needShapes = this.rule.active || Number(v.game.settings?.max_per_country) > 0;
     this.refresh();
     this.initPano();
-    if (this.rule.active) loadCountryShapes().then(() => { if (!this.dead) this.refresh(); }, () => {});
+    if (this.needShapes) loadCountryShapes().then(() => { if (!this.dead) this.refresh(); }, () => {});
   }
 
   destroy() {
@@ -783,7 +834,7 @@ class VotePhase {
       return;
     }
     const p = v.st.players.find((x) => x.user_id === s.user_id);
-    const cc = this.rule.active ? countryAt(s.lat, s.lng) : undefined;
+    const cc = this.needShapes ? countryAt(s.lat, s.lng) : undefined;
     const bad = this.rule.active && cc !== undefined && !this.rule.allows(s.lat, s.lng);
     render($('#v-who', this.el), html`${avatar({ name: p?.name ?? '', url: p?.avatar ?? '', size: 'sm' })}<span>Bild von <strong>${p?.name ?? 'Jemand'}</strong></span>${
       cc !== undefined ? html`<span class="vote-country ${bad ? 'is-bad' : ''}">· ${cc ? countryName(cc) : 'unbekanntes Gebiet'}${bad ? ' – laut Regel nicht erlaubt!' : ''}</span>` : ''}`);
@@ -873,8 +924,7 @@ class ResultPhase {
     v.root.replaceChildren(this.el);
     this.el.addEventListener('click', this.onClick);
     this.render();
-    const won = v.game.winner_id === v.me;
-    play(won ? 'win' : 'finish');
+    play(this.winners().some((p) => p.user_id === v.me) ? 'win' : 'finish');
     if (!prefersReducedMotion()) {
       $$pts(this.el).forEach((el) => countUp(el, Number(el.dataset.pts), { duration: 1100 }));
     }
@@ -887,23 +937,42 @@ class ResultPhase {
     return [...this.v.st.players].sort((a, b) => b.total_score - a.total_score || b.bingo_found - a.bingo_found || Date.parse(a.joined_at) - Date.parse(b.joined_at));
   }
 
+  /** Platz je Spieler: gleiche Punkte = gleicher Platz (1, 1, 3, …). */
+  places(rank) {
+    return rank.map((p) => 1 + rank.filter((q) => q.total_score > p.total_score).length);
+  }
+
+  /** Alle auf Platz 1 (bei Gleichstand mehrere). */
+  winners() {
+    const rank = this.ranking();
+    const top = rank[0]?.total_score;
+    return rank.filter((p) => p.total_score === top);
+  }
+
   render() {
     const v = this.v;
     const grid = v.grid;
     const n = grid * grid;
     const rank = this.ranking();
+    const places = this.places(rank);
+    const winners = this.winners();
     const winner = rank[0];
     const pickP = v.st.players.find((p) => p.user_id === this.pick) ?? winner;
     const shots = v.st.shots.filter((s) => s.user_id === pickP.user_id);
     const ok = new Set(shots.filter((s) => s.accepted).map((s) => s.term_idx));
     const lineCells = new Set(completedLines(grid, ok).flat());
     const shotOf = (i) => shots.find((s) => s.term_idx === i);
-    const iWon = winner?.user_id === v.me;
+    const iWon = winners.some((p) => p.user_id === v.me);
+    const names = winners.map((p) => p.name);
+    const nameList = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}` : (names[0] ?? '–');
+    const headline = winners.length > 1
+      ? (iWon ? html`Gleichstand: du teilst Platz 1 mit <span class="accent">${winners.filter((p) => p.user_id !== v.me).map((p) => p.name).join(', ')}</span>` : html`Gleichstand: <span class="accent">${nameList}</span> sind vorn`)
+      : (iWon ? 'Du hast gewonnen!' : html`<span class="accent">${winner?.name ?? '–'}</span> gewinnt`);
     render(this.el, html`
       <div class="bingo-result container stack stack--lg">
         <header class="bingo-result__head">
           <span class="eyebrow">Geo-Bingo · Auswertung</span>
-          <h1 class="h1">${iWon ? 'Du hast gewonnen!' : html`<span class="accent">${winner?.name ?? '–'}</span> gewinnt`}</h1>
+          <h1 class="h1">${headline}</h1>
           <p class="muted">Ein Begriff zählt mit 1 Punkt, jede volle Reihe, Spalte oder Diagonale bringt 2 Bonuspunkte.</p>
         </header>
 
@@ -911,8 +980,8 @@ class ResultPhase {
           ${rank.map((p, i) => html`
             <li class="bingo-rank__row ${p.user_id === pickP.user_id ? 'is-picked' : ''} ${p.user_id === v.me ? 'is-me' : ''}" style="--d:${i * 90}ms">
               <button type="button" class="bingo-rank__btn" data-pick="${p.user_id}" aria-pressed="${p.user_id === pickP.user_id}">
-                <span class="bingo-rank__no">${i === 0 ? icon('crown', { cls: 'icon--sm' }) : i + 1}</span>
-                ${avatar({ name: p.name, url: p.avatar, size: 'md', ring: i === 0 ? 'yellow' : '' })}
+                <span class="bingo-rank__no">${places[i] === 1 ? icon('crown', { cls: 'icon--sm' }) : places[i]}</span>
+                ${avatar({ name: p.name, url: p.avatar, size: 'md', ring: places[i] === 1 ? 'yellow' : '' })}
                 <span class="bingo-rank__name">${p.name}${p.user_id === v.me ? html` <span class="badge badge--purple">Du</span>` : ''}</span>
                 <span class="bingo-rank__facts">${p.bingo_found} / ${n} · ${p.bingo_lines} ${p.bingo_lines === 1 ? 'Linie' : 'Linien'}</span>
                 <span class="bingo-rank__pts"><span class="num" data-pts="${p.total_score}">${fmtNum(p.total_score)}</span> <small>Pkt.</small></span>
@@ -948,7 +1017,11 @@ class ResultPhase {
       // Gleiche Einstellungen, neue zufällige Begriffe
       const game = await rpc('create_game', {
         p_mode: 'bingo',
-        p_settings: { grid: v.grid, time_limit_s: v.game.settings?.time_limit_s ?? 0, terms: randomTerms(v.grid ** 2, []) },
+        p_settings: {
+          grid: v.grid, time_limit_s: v.game.settings?.time_limit_s ?? 0, terms: randomTerms(v.grid ** 2, []),
+          country_mode: v.game.settings?.country_mode ?? 'off', countries: v.game.settings?.countries ?? [],
+          max_per_country: v.game.settings?.max_per_country ?? 0,
+        },
       });
       const copied = await copyText(inviteLink(game.code));
       toast.success(copied ? 'Neuer Raum erstellt – der Einladungslink ist kopiert. Schick ihn an die anderen.' : 'Neuer Raum erstellt.');

@@ -27,6 +27,7 @@
 .bingo--play[data-street="true"] [data-when="street"] { display: inline-flex; }
 .bingo--play[data-street="true"] [data-when="map"] { display: none; }
 .bingo--play.is-looking .bingo__map { cursor: progress; }
+.bingo--play[data-pano="false"] [data-act="resume"] { display: none; }
 
 .bingo__tools {
   position: absolute; z-index: 5; left: max(12px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 62px);

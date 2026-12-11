@@ -380,6 +380,7 @@ class LobbyView {
         <div><dt>Suchzeit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
         <div><dt>Wertung</dt><dd>1 Punkt je Begriff, +2 je Linie</dd></div>
         <div><dt>Länder</dt><dd>${makeCountryRule(s).describe(8)}</dd></div>
+        ${s.max_per_country ? html`<div><dt>Bilder pro Land</dt><dd>höchstens ${s.max_per_country}</dd></div>` : ''}
       </dl>
       <div class="bingo-preview" style="--grid:${grid}" role="list" aria-label="Die Begriffe">
         ${terms.map((t) => html`<span class="bingo-preview__cell" role="listitem">${t}</span>`)}

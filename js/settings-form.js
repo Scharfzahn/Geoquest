@@ -17,7 +17,7 @@ export const DEFAULTS = {
   solo: { rounds: 5, time_limit_s: 0 },
   party: { rounds: 5, time_limit_s: 120, teams: 0, team_scoring: 'best' },
   duel: { rounds: 0, time_limit_s: 180, start_hp: 6000, teams: 0 },
-  bingo: { grid: 3, time_limit_s: 1200, terms: [], country_mode: 'off', countries: [] },
+  bingo: { grid: 3, time_limit_s: 1200, terms: [], country_mode: 'off', countries: [], max_per_country: 0 },
 };
 
 /** 0 → „Kein Zeitlimit“, 90 → „1:30 Min“, 30 → „30 Sek“ */
@@ -46,6 +46,7 @@ export function normalizeSettings(mode, saved = {}) {
       time_limit_s: Number.isFinite(tl) ? (tl <= 0 ? 0 : Math.min(7200, Math.max(300, Math.round(tl / 300) * 300))) : base.time_limit_s,
       terms: completeTerms(Array.isArray(saved.terms) ? saved.terms : [], grid * grid),
       ...normalizeCountries(saved),
+      max_per_country: Number.isInteger(Number(saved.max_per_country)) ? Math.min(25, Math.max(0, Number(saved.max_per_country))) : 0,
     };
   }
   return {
@@ -155,6 +156,8 @@ function bingoFields(s) {
         <span class="field__hint">Fehlende Begriffe werden beim Speichern zufällig ergänzt, doppelte entfernt.</span>
       </div>
       ${countryFields(s)}
+      ${segmented('max_per_country', 'Bilder pro Land', [...new Set([0, 1, 2, 3, 5, s.max_per_country ?? 0])].sort((a, b) => a - b).map((n) => [n, n === 0 ? 'Unbegrenzt' : String(n)]), s.max_per_country ?? 0,
+        'So viele deiner Bilder dürfen aus demselben Land sein (z. B. 3 × Deutschland). Danach musst du erst eins löschen.')}
     </div>`;
 }
 
@@ -311,6 +314,7 @@ export function readSettings(form, mode) {
     return {
       grid, time_limit_s: Math.round(Number(fd.get('minutes')) * 60), terms: completeTerms(lines(fd.get('terms')), grid * grid),
       ...normalizeCountries({ country_mode: fd.get('country_mode'), countries: String(fd.get('countries') ?? '').split(',') }),
+      max_per_country: Math.min(25, Math.max(0, Math.round(Number(fd.get('max_per_country')) || 0))),
     };
   }
   const settings = {
