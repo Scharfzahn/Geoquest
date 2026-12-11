@@ -7,6 +7,8 @@
 import { html, fmtNum } from './ui/dom.js';
 import { completeTerms, randomTerms } from './bingo-data.js';
 import { icon } from './ui/icons.js';
+import { COUNTRIES, CONTINENTS, countryName } from './countries.js';
+import { cleanCountries } from './country-lookup.js';
 
 export const MODE_NAME = { solo: 'Solo', party: 'Party', duel: 'Duell', bingo: 'Bingo' };
 
@@ -15,7 +17,7 @@ export const DEFAULTS = {
   solo: { rounds: 5, time_limit_s: 0 },
   party: { rounds: 5, time_limit_s: 120, teams: 0, team_scoring: 'best' },
   duel: { rounds: 0, time_limit_s: 180, start_hp: 6000, teams: 0 },
-  bingo: { grid: 3, time_limit_s: 1200, terms: [] },
+  bingo: { grid: 3, time_limit_s: 1200, terms: [], country_mode: 'off', countries: [] },
 };
 
 /** 0 → „Kein Zeitlimit“, 90 → „1:30 Min“, 30 → „30 Sek“ */
@@ -24,6 +26,13 @@ export function fmtTimeLimit(sec) {
   if (sec < 60) return `${sec} Sek`;
   const m = Math.floor(sec / 60), r = sec % 60;
   return r ? `${m}:${String(r).padStart(2, '0')} Min` : `${m} Min`;
+}
+
+/** Länderregel: `country_mode` 'off' | 'only' (nur diese Länder) | 'except' (alle außer diesen), ohne Länder = 'off'. */
+export function normalizeCountries(saved = {}) {
+  const countries = cleanCountries(saved.countries);
+  const mode = (saved.country_mode === 'only' || saved.country_mode === 'except') && countries.length ? saved.country_mode : 'off';
+  return { country_mode: mode, countries: mode === 'off' ? [] : countries };
 }
 
 /** Einstellungen aus einer beliebigen Quelle (localStorage, Datenbank) auf gültige Werte bringen. */
@@ -36,6 +45,7 @@ export function normalizeSettings(mode, saved = {}) {
       grid,
       time_limit_s: Number.isFinite(tl) ? (tl <= 0 ? 0 : Math.min(7200, Math.max(300, Math.round(tl / 300) * 300))) : base.time_limit_s,
       terms: completeTerms(Array.isArray(saved.terms) ? saved.terms : [], grid * grid),
+      ...normalizeCountries(saved),
     };
   }
   return {
@@ -144,7 +154,88 @@ function bingoFields(s) {
         <textarea class="input textarea" id="set-terms" name="terms" rows="${Math.min(12, Math.max(6, n))}" spellcheck="false" autocomplete="off">${s.terms.join('\n')}</textarea>
         <span class="field__hint">Fehlende Begriffe werden beim Speichern zufällig ergänzt, doppelte entfernt.</span>
       </div>
+      ${countryFields(s)}
     </div>`;
+}
+
+const MODE_HINT = {
+  off: 'Gesucht wird überall auf der Welt.',
+  only: 'Bilder zählen nur aus den gewählten Ländern. Achtung: Nicht jeder Begriff kommt in jedem Land vor – wähle Begriffe, die dort zu finden sind.',
+  except: 'In den gewählten Ländern darf nicht gesucht werden (die Karte lässt dich dort nicht hinein).',
+};
+
+function countryFields(s) {
+  const mode = s.country_mode ?? 'off';
+  return html`
+    <fieldset class="field country-pick" id="set-country" data-mode="${mode}">
+      ${segmented('country_mode', 'Länder', [['off', 'Überall'], ['only', 'Nur diese'], ['except', 'Außer diese']], mode, MODE_HINT[mode])}
+      <div class="country-pick__body" data-country-body ${mode === 'off' ? html`hidden` : ''}>
+        <input type="hidden" name="countries" value="${(s.countries ?? []).join(',')}">
+        <div class="country-pick__chips" id="set-country-chips" aria-live="polite"></div>
+        <div class="country-pick__presets" role="group" aria-label="Ganze Erdteile hinzufügen">
+          ${CONTINENTS.map(([k, n]) => html`<button type="button" class="btn btn--secondary btn--sm" data-continent="${k}">+ ${n}</button>`)}
+          <button type="button" class="btn btn--ghost btn--sm" data-country-clear>Leeren</button>
+        </div>
+        <input class="input" type="search" id="set-country-q" placeholder="Land suchen …" autocomplete="off" aria-label="Land suchen" enterkeyhint="search">
+        <div class="country-pick__list" id="set-country-list" role="group" aria-label="Länder">
+          ${COUNTRIES.map(([c, n]) => html`<label class="country-opt" data-name="${n.toLowerCase()}"><input type="checkbox" value="${c}"><span>${n}</span></label>`)}
+        </div>
+      </div>
+    </fieldset>`;
+}
+
+function bindCountryFields(form) {
+  const root = form.querySelector('#set-country');
+  const hidden = root.querySelector('input[name="countries"]');
+  const chips = root.querySelector('#set-country-chips');
+  const body = root.querySelector('[data-country-body]');
+  const list = root.querySelector('#set-country-list');
+  const q = root.querySelector('#set-country-q');
+  const selected = new Set(cleanCountries(hidden.value.split(',')));
+  const mode = () => new FormData(form).get('country_mode') || 'off';
+  const paint = () => {
+    hidden.value = [...selected].join(',');
+    for (const cb of list.querySelectorAll('input')) cb.checked = selected.has(cb.value);
+    chips.replaceChildren(...[...selected].map((c) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'country-chip'; b.dataset.remove = c;
+      b.setAttribute('aria-label', `${countryName(c)} entfernen`);
+      b.textContent = countryName(c) + ' ×';
+      return b;
+    }));
+    const m = mode();
+    root.dataset.mode = m;
+    body.hidden = m === 'off';
+    const hint = root.querySelector('[data-hint="country_mode"]');
+    if (hint) hint.textContent = m !== 'off' && !selected.size ? 'Wähle mindestens ein Land – ohne Land gilt keine Einschränkung.' : MODE_HINT[m];
+  };
+  const onChange = (e) => {
+    if (e.target.name === 'country_mode') { paint(); return; }
+    if (e.target.matches('#set-country-list input')) { e.target.checked ? selected.add(e.target.value) : selected.delete(e.target.value); paint(); }
+  };
+  const onClick = (e) => {
+    const rm = e.target.closest('[data-remove]');
+    if (rm) { selected.delete(rm.dataset.remove); paint(); return; }
+    const cont = e.target.closest('[data-continent]');
+    if (cont) { for (const [c, , k] of COUNTRIES) if (k === cont.dataset.continent) selected.add(c); paint(); return; }
+    if (e.target.closest('[data-country-clear]')) { selected.clear(); paint(); }
+  };
+  const onSearch = () => {
+    const t = q.value.trim().toLowerCase();
+    for (const l of list.children) l.hidden = !!t && !l.dataset.name.includes(t);
+  };
+  const onKey = (e) => { if (e.key === 'Enter' && e.target === q) e.preventDefault(); };
+  form.addEventListener('change', onChange);
+  root.addEventListener('click', onClick);
+  q.addEventListener('input', onSearch);
+  q.addEventListener('keydown', onKey);
+  paint();
+  return () => {
+    form.removeEventListener('change', onChange);
+    root.removeEventListener('click', onClick);
+    q.removeEventListener('input', onSearch);
+    q.removeEventListener('keydown', onKey);
+  };
 }
 
 function bindBingoFields(form) {
@@ -173,11 +264,13 @@ function bindBingoFields(form) {
   form.querySelector('#set-dice').addEventListener('click', dice);
   const onChange = (e) => { if (e.target.name === 'grid') resize(); };
   form.addEventListener('change', onChange);
+  const unbindCountries = bindCountryFields(form);
   sync();
   return () => {
     time.removeEventListener('input', sync);
     ta.removeEventListener('input', sync);
     form.removeEventListener('change', onChange);
+    unbindCountries();
   };
 }
 
@@ -215,7 +308,10 @@ export function readSettings(form, mode) {
   const fd = new FormData(form);
   if (mode === 'bingo') {
     const grid = [3, 4, 5].includes(Number(fd.get('grid'))) ? Number(fd.get('grid')) : 3;
-    return { grid, time_limit_s: Math.round(Number(fd.get('minutes')) * 60), terms: completeTerms(lines(fd.get('terms')), grid * grid) };
+    return {
+      grid, time_limit_s: Math.round(Number(fd.get('minutes')) * 60), terms: completeTerms(lines(fd.get('terms')), grid * grid),
+      ...normalizeCountries({ country_mode: fd.get('country_mode'), countries: String(fd.get('countries') ?? '').split(',') }),
+    };
   }
   const settings = {
     time_limit_s: Number(fd.get('time_limit_s')),

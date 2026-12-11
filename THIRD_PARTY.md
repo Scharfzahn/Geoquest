@@ -148,3 +148,9 @@ Es liegt kein Google-Code im Repository.
   und wird nur auf dem Knopf „Mit Twitch anmelden“ verwendet.
 - `img/schulplaner.svg`: Logo des Schulplaners (eigenes Projekt, `Scharfzahn/Schulplaner-`), nur auf dem Knopf „Mit Schulplaner anmelden“.
 
+
+## Natural Earth (Ländergrenzen für die Länderregel im Geo-Bingo)
+
+- `js/data/countries.json` und `js/countries.js`: vereinfachte Auszüge aus „Natural Earth 1:50m Admin 0 – Countries“
+  (https://www.naturalearthdata.com/), **gemeinfrei (Public Domain)**, keine Namensnennung nötig. Erzeugt mit `tools/build-countries.py`
+  (Grenzen auf ≈ 2 km vereinfacht, deshalb sind sehr kleine Staaten wie Monaco und der Vatikan nicht eigens erkennbar).

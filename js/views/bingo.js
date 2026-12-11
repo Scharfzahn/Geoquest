@@ -23,7 +23,9 @@ import { getAuth } from '../auth.js';
 import { navigate } from '../router.js';
 import { hasGoogleKey } from '../config.js';
 import { loadMaps } from '../maps.js';
-import { findLocation } from '../location.js';
+import { findLocation, randomPoint } from '../location.js';
+import { makeCountryRule, loadCountryShapes, countryAt, randomPointIn } from '../country-lookup.js';
+import { countryName } from '../countries.js';
 import { syncClock, msUntil } from '../clock.js';
 import { fetchBingo, subscribeGame, shotSet } from '../bingo-state.js';
 import { completedLines, bingoPoints, gridOf, termsOf, randomTerms } from '../bingo-data.js';
@@ -192,6 +194,8 @@ class PlayPhase {
     this.dead = false;
     this.handles = [];
     this.lastTickSec = null;
+    this.rule = makeCountryRule(view.game.settings);
+    this.lastOk = null;
   }
 
   $(sel) { return $(sel, this.el); }
@@ -205,6 +209,7 @@ class PlayPhase {
       <div class="bingo__map" id="b-map"></div>
       <div class="bingo__loading" id="b-loading" role="status"><span class="spinner"></span><span id="b-loading-text">Karte wird geladen …</span></div>
       <div class="bingo__flash" aria-hidden="true"></div>
+      ${this.rule.active ? html`<div class="bingo__rule" id="b-rule" role="status">${icon('flag', { cls: 'icon--sm' })}<span id="b-rule-text">${this.rule.describe()}</span></div>` : ''}
       ${hudMarkup({
         mid: html`<span class="timer" id="timer" role="timer" aria-label="Verbleibende Zeit">${icon('clock')}<span id="timer-text">–:––</span></span>`,
         end: html`<button class="btn btn--secondary btn--sm bingo__cardbtn" type="button" data-act="card">${icon('grid', { cls: 'icon--sm' })}<span id="b-count">0 / ${v.grid ** 2}</span></button>`,
@@ -253,6 +258,13 @@ class PlayPhase {
       const maps = await loadMaps();
       if (this.dead) return;
       this.maps = maps;
+      if (this.rule.active) {
+        try { await loadCountryShapes(); } catch (err) {
+          console.warn('Ländergrenzen', err);
+          toast.error('Die Länderprüfung konnte nicht geladen werden – die Regel wird nur von den anderen beim Abstimmen geprüft.', { title: 'Länder', duration: 6000 });
+        }
+        if (this.dead) return;
+      }
       const map = new maps.Map(this.$('#b-map'), {
         center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2,
         gestureHandling: 'greedy', clickableIcons: false, backgroundColor: '#12123a',
@@ -277,6 +289,7 @@ class PlayPhase {
         if (vis) this.$('#b-hint')?.setAttribute('hidden', '');
       }));
       this.handles.push(map.addListener('click', (e) => this.onMapClick(e)));
+      if (this.rule.active) this.handles.push(sv.addListener('position_changed', () => this.checkPosition()));
       this.handles.push(map.addListener('tilesloaded', () => this.$('#b-loading')?.remove()));
       setTimeout(() => this.$('#b-loading')?.remove(), 2500);
     } catch (err) {
@@ -301,6 +314,7 @@ class PlayPhase {
       }).then((res) => res?.data ?? null, () => null);
       if (this.dead) return;
       if (!data) { toast.info('Hier ist keine Street-View-Aufnahme. Klicke genau auf eine blaue Linie.', { title: 'Nichts gefunden' }); return; }
+      if (!this.allowedAt(data.location.latLng)) return;
       this.openPano(data.location.pano, data.location.latLng);
     } finally {
       this.looking = false;
@@ -308,8 +322,47 @@ class PlayPhase {
     }
   }
 
+  /** Länderregel: darf hier gesucht werden? Sonst Hinweis (Toast) und `false`. */
+  allowedAt(latLng, quiet = false) {
+    if (!this.rule.active || !latLng) return true;
+    const lat = typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat;
+    const lng = typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng;
+    if (this.rule.allows(lat, lng)) return true;
+    if (!quiet) {
+      const c = countryAt(lat, lng);
+      const where = c ? ` (${countryName(c)})` : '';
+      toast.error(`${this.rule.describe(6)}. Dieser Ort${where} ist in diesem Spiel nicht erlaubt.`, { title: 'Falsches Land', duration: 4500 });
+    }
+    return false;
+  }
+
+  /** Im Street View weitergelaufen: Grenze zu einem nicht erlaubten Land → zurück zum letzten erlaubten Bild. */
+  checkPosition() {
+    const sv = this.sv;
+    const pos = sv?.getPosition();
+    if (!pos || !sv.getVisible()) return;
+    const text = this.$('#b-rule-text');
+    const c = countryAt(pos.lat(), pos.lng());
+    if (this.rule.allows(pos.lat(), pos.lng())) {
+      this.lastOk = { pano: sv.getPano(), latLng: pos };
+      this.$('#b-rule')?.classList.remove('is-bad');
+      if (text) text.textContent = `${this.rule.describe(3)}${c ? ` · Hier: ${countryName(c)}` : ''}`;
+      return;
+    }
+    if (this.lastOk?.pano && this.lastOk.pano !== sv.getPano()) {
+      sv.setPano(this.lastOk.pano);
+      play('timeUp');
+      const where = c ? ` (${countryName(c)})` : '';
+      toast.error(`Hier${where} darfst du nicht suchen – du bleibst im erlaubten Bereich.`, { title: 'Landesgrenze', duration: 3500 });
+    } else {
+      this.$('#b-rule')?.classList.add('is-bad');
+      if (text) text.textContent = `${this.rule.describe(3)} · Hier: ${c ? countryName(c) : 'nicht erlaubt'}`;
+    }
+  }
+
   openPano(pano, latLng) {
     const sv = this.sv;
+    this.lastOk = { pano, latLng: latLng ?? null };
     sv.setPano(pano);
     sv.setPov({ heading: 0, pitch: 0 });
     sv.setZoom(1);
@@ -323,7 +376,14 @@ class PlayPhase {
     this.looking = true;
     btn.classList.add('is-loading');
     try {
-      const loc = await findLocation();
+      const rule = this.rule;
+      const loc = rule.active
+        ? await findLocation({
+          attempts: 60, radius: rule.mode === 'only' ? 25000 : 50000,
+          sample: rule.mode === 'only' ? () => randomPointIn(rule.codes) : randomPoint,
+          accept: (lat, lng) => rule.allows(lat, lng),
+        })
+        : await findLocation();
       if (this.dead) return;
       this.openPano(loc.pano, { lat: loc.lat, lng: loc.lng });
     } catch (err) {
@@ -437,6 +497,7 @@ class PlayPhase {
     const pos = sv?.getPosition();
     const pano = sv?.getPano();
     if (!sv || !pos || !pano) { toast.error('Es ist gerade kein Street-View-Bild offen.'); return; }
+    if (!this.allowedAt(pos)) return;
     const pov = sv.getPov();
     this.saving = true;
     cell.classList.add('is-loading');
@@ -644,8 +705,10 @@ class VotePhase {
       else if (e.key.toLowerCase() === 'n') this.vote(false);
     };
     document.addEventListener('keydown', this.onKey);
+    this.rule = makeCountryRule(v.game.settings);
     this.refresh();
     this.initPano();
+    if (this.rule.active) loadCountryShapes().then(() => { if (!this.dead) this.refresh(); }, () => {});
   }
 
   destroy() {
@@ -720,7 +783,10 @@ class VotePhase {
       return;
     }
     const p = v.st.players.find((x) => x.user_id === s.user_id);
-    render($('#v-who', this.el), html`${avatar({ name: p?.name ?? '', url: p?.avatar ?? '', size: 'sm' })}<span>Bild von <strong>${p?.name ?? 'Jemand'}</strong></span>`);
+    const cc = this.rule.active ? countryAt(s.lat, s.lng) : undefined;
+    const bad = this.rule.active && cc !== undefined && !this.rule.allows(s.lat, s.lng);
+    render($('#v-who', this.el), html`${avatar({ name: p?.name ?? '', url: p?.avatar ?? '', size: 'sm' })}<span>Bild von <strong>${p?.name ?? 'Jemand'}</strong></span>${
+      cc !== undefined ? html`<span class="vote-country ${bad ? 'is-bad' : ''}">· ${cc ? countryName(cc) : 'unbekanntes Gebiet'}${bad ? ' – laut Regel nicht erlaubt!' : ''}</span>` : ''}`);
     render($('#v-q', this.el), html`Ist hier <em class="vote-term">${v.terms[s.term_idx] ?? '?'}</em> zu sehen?`);
     const mine = this.votes.get(s.id);
     this.$('[data-act="yes"]').classList.toggle('is-picked', mine === true);

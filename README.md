@@ -77,6 +77,7 @@ nächste Mitspieler.
 
 - Karte mit Street-View-Abdeckung (blaue Linien): Klick auf eine Linie öffnet das Panorama, „Zufälliger Ort“ bringt dich irgendwohin. Der Kamera-Knopf
   speichert einen „Screenshot“ – gespeichert werden nur Panorama-ID, Blickrichtung und Zoom, **kein Bild**; alle sehen später dasselbe Street-View-Bild live bei Google.
+- **Länderregel (optional):** „Nur diese Länder“ oder „Alle außer diesen“. Die Karte lässt dich nur an erlaubten Orten ins Street View, beim Weiterlaufen über eine Grenze geht es zurück, Screenshots und „Zufälliger Ort“ halten sich daran; beim Abstimmen steht das Land des Bildes dabei.
 - Pro Begriff gilt ein Bild (ein neues ersetzt das alte). Die Suche endet nach der eingestellten Zeit (oder kein Limit), wenn alle „Ich bin fertig“ drücken oder der Host sie beendet.
 - Abstimmung: Jeder sieht die Bilder der anderen (auf den Screenshot festgesetzt) und stimmt mit Ja/Nein ab, ob der Begriff zu sehen ist. Ein Bild **zählt, wenn mindestens so viele Ja- wie Nein-Stimmen** da sind (Gleichstand und „keine Stimme“ zählen).
 - Punkte: 1 je anerkanntem Begriff, +2 je vollständiger Reihe, Spalte oder Diagonale. Allein gespielt gibt es keine Abstimmung, alle Bilder zählen.

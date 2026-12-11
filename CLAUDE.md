@@ -607,3 +607,16 @@ Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede 
   (Punkte = Datenbank, Rangliste, Felder der anderen), Timer mit Limit; SQL separat: Zeitlimit, Host-Force, Verlassen, RLS (fremde Bilder erst in der Abstimmung). Keine Konsolenfehler. **Nicht** getestet: echte Google-Karte/-Street-View (Klick-Toleranz der blauen Linien, Pegman, Bedienung am Handy), Realtime gegen echtes Supabase.
 - **Offen / Ideen:** Bild-Vorschau in der Auswertung (würde wieder Street-View-Aufrufe kosten), eigene Begriffe-Listen speichern, Bingo-Rangliste im Profil, Hinweis in der Lobby, wenn jemand wegbleibt (Host kann Suche/Abstimmung per Knopf beenden).
 
+### Nachtrag: Länderregel im Geo-Bingo (11.12.)
+
+- Noahs Wunsch: im Bingo einstellen, dass nur in bestimmten Ländern bzw. in bestimmten Ländern **nicht** gesucht werden darf.
+- **Einstellungen:** `settings.country_mode` = `off` | `only` | `except`, `settings.countries` = ISO-Alpha-2-Codes (ohne Länder immer `off`). **Migration** `20261211000009_bingo_countries.sql`
+  (MCP `geoquest_bingo_countries`, angewendet, lokal getestet): `_clean_bingo_settings` bereinigt beides (Großschreibung, Doppelte, ≤ 250, nur `^[A-Z]{2}$`). Der Server **prüft Orte nicht**, die Regel wird im Browser durchgesetzt (wie Bewegen/Zoomen bei den anderen Modi).
+- **Land eines Punktes ohne Google-Dienst:** `js/country-lookup.js` (`loadCountryShapes`, `countryAt`, `randomPointIn`, `makeCountryRule`) mit eigenen Grenzen `js/data/countries.json` (353 KB, lazy geladen) + Namenliste `js/countries.js`,
+  beides erzeugt von `tools/build-countries.py` aus Natural Earth 1:50m (gemeinfrei, `THIRD_PARTY.md`). Grenzen ≈ 2 km genau, Küstenpunkte werden mit kleinem Umkreis gesucht; **Monaco/Vatikan** werden als FR/IT erkannt.
+  Ein Geocoder wäre eine weitere Google-API (Key ist auf „Maps JavaScript API“ beschränkt, kostet extra) – deshalb nicht benutzt.
+- **Oberfläche:** `settings-form.js` – Feld „Länder“ (Überall / Nur diese / Außer diese, Suche, Chips, Erdteil-Knöpfe „+ Europa …“, Leeren), CSS `.country-pick` in `css/bingo.css`. Lobby zeigt „Länder“.
+  Suche (`PlayPhase` in `views/bingo.js`): Plakette `.bingo__rule` oben (Regel + „Hier: Land“), Klick auf nicht erlaubtes Land → Toast „Falsches Land“; Weiterlaufen über die Grenze → zurück zum letzten erlaubten Panorama (`checkPosition`);
+  Screenshot dort abgelehnt (`saveShot`); „Zufälliger Ort“ nutzt `findLocation({ sample, accept })` (bei „nur“: Punkte aus den Ländern, 60 Versuche). Abstimmung: Land des Bildes steht beim Namen, rot bei Regelverstoß.
+- **Getestet:** SQL (Bereinigung), Lookup mit Node (Berlin, Wien, Zürich, Tokio, Guayana = FR …, 0,2 ms je Abfrage), Einstellungsformular in Playwright (Modi, Chips, Suche, Erdteile, Leeren, ohne Konsolenfehler, 420 px).
+  **Nicht** getestet: Spielansicht mit Regel gegen echtes Google (Grenzrückkehr, Toasts), Zufallsort in kleinen Ländern (Trefferquote hängt von der Abdeckung ab).

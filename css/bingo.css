@@ -171,3 +171,39 @@ button.bingo-cell.is-loading { opacity: 0.6; pointer-events: none; }
   .bingo-cell { min-height: 62px; }
   .bingo-rank__pts { font-size: 1.25rem; }
 }
+
+/* ───── Länderauswahl (Einstellungen) ───── */
+.country-pick { border: 0; padding: 0; margin: 0; min-width: 0; }
+.country-pick__body { display: grid; gap: var(--s-3); margin-top: var(--s-3); }
+.country-pick__body[hidden] { display: none; }
+.country-pick__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); min-height: 0; }
+.country-chip {
+  border: 0; cursor: pointer; font: inherit; font-size: 0.85rem; font-style: italic; font-weight: 700;
+  color: var(--text); background: var(--bg-card-hi); border-radius: 999px; padding: 0.3rem 0.7rem;
+  box-shadow: inset 0 0 0 1px var(--border, rgba(255, 255, 255, 0.16));
+}
+.country-chip:hover, .country-chip:focus-visible { background: var(--danger, #e5484d); }
+.country-pick[data-mode="except"] .country-chip { box-shadow: inset 0 0 0 1px rgba(229, 72, 77, 0.7); }
+.country-pick__presets { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.country-pick__list {
+  max-height: 14rem; overflow-y: auto; border-radius: var(--r-sm, 8px); padding: var(--s-2);
+  background: rgba(0, 0, 0, 0.22); display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  overscroll-behavior: contain;
+}
+.country-opt { display: flex; align-items: center; gap: var(--s-2); padding: 0.35rem 0.5rem; border-radius: 6px; cursor: pointer; font-size: 0.92rem; }
+.country-opt[hidden] { display: none; }
+.country-opt:hover { background: rgba(255, 255, 255, 0.07); }
+.country-opt input { flex: none; accent-color: var(--accent, #8b5cf6); width: 1rem; height: 1rem; }
+@media (pointer: coarse) { .country-opt { padding: 0.65rem 0.5rem; } }
+
+/* Länderregel im Spiel */
+.bingo__rule {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); top: calc(max(12px, env(safe-area-inset-top)) + 3.4rem);
+  max-width: min(92vw, 34rem); display: inline-flex; align-items: center; gap: var(--s-2); padding: 0.35rem 0.8rem; border-radius: 999px;
+  background: rgba(18, 18, 58, 0.88); color: var(--text); font-size: 0.85rem; font-style: italic; font-weight: 700; pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.bingo__rule > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bingo__rule.is-bad { background: #b3262c; }
+.vote-country { color: var(--text-muted); font-size: 0.85rem; }
+.vote-country.is-bad { color: #ff8a8f; font-weight: 700; }

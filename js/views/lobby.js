@@ -23,6 +23,7 @@ import { findLocation } from '../location.js';
 import { fetchGame, subscribeGame } from '../game-state.js';
 import { TEAMS, teamInfo, teamCount, teamsOf, teamStyle, scoringAvg, SCORING_LABEL } from '../teams.js';
 import { MODE_NAME, fmtTimeLimit, normalizeSettings, settingsFields, bindSettingsFields, readSettings } from '../settings-form.js';
+import { makeCountryRule } from '../country-lookup.js';
 
 export const title = 'Lobby';
 
@@ -378,6 +379,7 @@ class LobbyView {
         <div><dt>Feld</dt><dd>${grid} × ${grid}</dd></div>
         <div><dt>Suchzeit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
         <div><dt>Wertung</dt><dd>1 Punkt je Begriff, +2 je Linie</dd></div>
+        <div><dt>Länder</dt><dd>${makeCountryRule(s).describe(8)}</dd></div>
       </dl>
       <div class="bingo-preview" style="--grid:${grid}" role="list" aria-label="Die Begriffe">
         ${terms.map((t) => html`<span class="bingo-preview__cell" role="listitem">${t}</span>`)}

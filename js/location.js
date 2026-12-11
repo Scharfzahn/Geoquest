@@ -36,7 +36,7 @@ export const REGIONS = [
 ];
 const TOTAL = REGIONS.reduce((s, r) => s + r[0], 0);
 
-function randomPoint() {
+export function randomPoint() {
   let pick = Math.random() * TOTAL;
   let region = REGIONS[0];
   for (const r of REGIONS) {
@@ -57,12 +57,15 @@ const round6 = (x) => Math.round(x * 1e6) / 1e6;
 /**
  * Sucht einen zufälligen Ort mit offiziellem Street-View-Panorama.
  * Löst mit { lat, lng, pano } auf; wirft MapsError, wenn nach `attempts` Versuchen nichts gefunden wurde.
+ * Optional: `sample()` liefert die Suchpunkte (Standard: `randomPoint`), `accept(lat, lng)` lehnt gefundene Orte ab
+ * (Geo-Bingo: Länderregel).
  */
-export async function findLocation({ attempts = 36, radius = 50000 } = {}) {
+export async function findLocation({ attempts = 36, radius = 50000, sample = randomPoint, accept = null } = {}) {
   const maps = await loadMaps();
   const service = new maps.StreetViewService();
   const one = async () => {
-    const p = randomPoint();
+    const p = sample();
+    if (!p) throw new Error('kein Suchpunkt');
     try {
       const res = await service.getPanorama({
         location: p,
@@ -76,7 +79,9 @@ export async function findLocation({ attempts = 36, radius = 50000 } = {}) {
       // Nur Orte, von denen aus man sich bewegen kann (sonst klappt „Bewegen“ nicht) und mit Aufnahmen von Google
       if (!data.links?.length) throw new Error('keine Verbindungen');
       if (data.copyright && !/google/i.test(data.copyright)) throw new Error('kein Google-Material');
-      return { lat: round6(loc.latLng.lat()), lng: round6(loc.latLng.lng()), pano: loc.pano };
+      const found = { lat: round6(loc.latLng.lat()), lng: round6(loc.latLng.lng()), pano: loc.pano };
+      if (accept && !accept(found.lat, found.lng)) throw new Error('Ort nicht erlaubt');
+      return found;
     } catch (err) {
       throw err ?? new Error('keine Abdeckung');
     }
