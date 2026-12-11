@@ -26,7 +26,7 @@ import { MODE_NAME, fmtTimeLimit, normalizeSettings, settingsFields, bindSetting
 
 export const title = 'Lobby';
 
-const MAX_PLAYERS = { solo: 1, party: 20, duel: 2 };
+const MAX_PLAYERS = { solo: 1, party: 20, duel: 2, bingo: 12 };
 const maxPlayers = (game) => (game.mode === 'duel' && teamCount(game) ? 8 : MAX_PLAYERS[game.mode] ?? 20);
 
 /** Was dem Start noch fehlt (Text) oder null. Spiegelt die Prüfungen von start_game. */
@@ -40,6 +40,8 @@ function startBlocker(st) {
   return filled < 2 ? 'Mindestens zwei Teams besetzen' : null;
 }
 const POLL_MS = 6000;
+/** Wohin nach der Lobby: Bingo hat eine eigene Ansicht. */
+const playPath = (game, code) => (game.mode === 'bingo' ? `/bingo/${code}` : `/spiel/${code}`);
 
 export function mount(root, { params }) {
   const view = new LobbyView(root, params.code);
@@ -92,7 +94,7 @@ class LobbyView {
         toast.success('Du bist dem Raum beigetreten.');
       }
       this.st = st;
-      if (st.game.status !== 'lobby') { navigate(`/spiel/${this.code}`); return; }
+      if (st.game.status !== 'lobby') { navigate(playPath(st.game, this.code)); return; }
       // Solo hat keine Lobby: Ort suchen und sofort losspielen (klappt das nicht, gibt es die Lobby mit „Starten“)
       if (st.game.mode === 'solo' && this.isHost && hasGoogleKey()) {
         if (await this.autoStartSolo()) return;
@@ -151,7 +153,7 @@ class LobbyView {
           return;
         }
         this.st = st;
-        if (st.game.status !== 'lobby') { navigate(`/spiel/${this.code}`); return; }
+        if (st.game.status !== 'lobby') { navigate(playPath(st.game, this.code)); return; }
         this.update();
       } while (this.again && !this.dead);
     } catch (err) {
@@ -353,6 +355,7 @@ class LobbyView {
 
   renderSettings() {
     const s = this.game.settings ?? {};
+    if (this.game.mode === 'bingo') return this.renderBingoSettings(s);
     const rounds = s.rounds ? `${fmtNum(s.rounds)} ${s.rounds === 1 ? 'Runde' : 'Runden'}` : 'Bis einer 0 HP hat';
     const flag = (label, on) => html`<li class="lobby-flag ${on === false ? 'is-off' : 'is-on'}">${icon(on === false ? 'close' : 'check', { cls: 'icon--sm' })}<span>${label}</span><span class="sr-only">${on === false ? ' nicht erlaubt' : ' erlaubt'}</span></li>`;
     render($('#settings', this.root), html`
@@ -365,6 +368,20 @@ class LobbyView {
         <div><dt>Zeitlimit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
       </dl>
       <ul class="lobby-flags" aria-label="Das ist erlaubt">${flag('Bewegen', s.moving)}${flag('Zoomen', s.zooming)}${flag('Drehen', s.rotating)}</ul>`);
+  }
+
+  renderBingoSettings(s) {
+    const grid = s.grid ?? 3;
+    const terms = Array.isArray(s.terms) ? s.terms : [];
+    render($('#settings', this.root), html`
+      <dl class="lobby-facts">
+        <div><dt>Feld</dt><dd>${grid} × ${grid}</dd></div>
+        <div><dt>Suchzeit</dt><dd>${fmtTimeLimit(s.time_limit_s)}</dd></div>
+        <div><dt>Wertung</dt><dd>1 Punkt je Begriff, +2 je Linie</dd></div>
+      </dl>
+      <div class="bingo-preview" style="--grid:${grid}" role="list" aria-label="Die Begriffe">
+        ${terms.map((t) => html`<span class="bingo-preview__cell" role="listitem">${t}</span>`)}
+      </div>`);
   }
 
   renderActions() {
@@ -380,7 +397,7 @@ class LobbyView {
     const busy = this.starting || this.leaving;
 
     // Nur neu zeichnen, wenn sich etwas Sichtbares ändert (der „Wird gesucht“-Zustand bleibt stehen)
-    const sig = [host, blocker, noKey, busy, hostName, game.mode, teams].join('|');
+    const sig = [host, blocker, noKey, busy, hostName, game.mode, teams, players.length > 1].join('|');
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
 
@@ -395,7 +412,7 @@ class LobbyView {
         <button class="btn btn--ghost ${host ? '' : 'btn--lg'}" type="button" data-act="leave" ${busy ? html`disabled` : ''}>${icon('logout')} Raum verlassen</button>
       </div>
       <p class="muted small text-center" id="start-status" role="status" ${this.starting ? '' : html`hidden`}>${this.starting ? 'Ein Ort wird für alle gesucht …' : ''}</p>
-      ${host && !needOpponent && game.mode === 'party' ? html`<p class="muted small text-center">Nach dem Start können keine Spieler mehr beitreten.</p>` : ''}
+      ${host && !needOpponent && (game.mode === 'party' || game.mode === 'bingo') ? html`<p class="muted small text-center">Nach dem Start können keine Spieler mehr beitreten.${game.mode === 'bingo' && players.length < 2 ? ' Allein gibt es keine Abstimmung – alle Bilder zählen.' : ''}</p>` : ''}
       ${host && duel && needOpponent && !teams ? html`<p class="muted small text-center">Ein Duell braucht genau zwei Spieler. Schick den Code an deinen Gegner.</p>` : ''}
       ${host && needOpponent && teams ? html`<p class="muted small text-center">${duel ? 'Im Team-Duell braucht jedes der beiden Teams mindestens einen Spieler.' : 'Für ein Spiel mit Teams müssen mindestens zwei Teams besetzt sein.'} Verschiebe Spieler über die Auswahl neben dem Namen.</p>` : ''}`);
   }
@@ -409,11 +426,15 @@ class LobbyView {
     $('#edit-settings', this.root).hidden = true;
     let ok = false;
     try {
-      const loc = await findLocation();
-      if (this.dead) return;
-      await rpc('start_game', { p_game_id: this.game.id, p_lat: loc.lat, p_lng: loc.lng, p_pano: loc.pano });
+      if (this.game.mode === 'bingo') {
+        await rpc('bingo_start', { p_game_id: this.game.id });
+      } else {
+        const loc = await findLocation();
+        if (this.dead) return;
+        await rpc('start_game', { p_game_id: this.game.id, p_lat: loc.lat, p_lng: loc.lng, p_pano: loc.pano });
+      }
       ok = true;
-      navigate(`/spiel/${this.code}`);
+      navigate(playPath(this.game, this.code));
     } catch (err) {
       if (this.dead) return;
       toast.error(err.message, { title: 'Start nicht möglich' });

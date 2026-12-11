@@ -124,6 +124,13 @@ function noise(c, { at = 0, dur = 0.25, vol = 0.5, freq = 800, to, filter = 'low
 }
 
 const SOUNDS = {
+  /** Screenshot (Geo-Bingo): kurzes Auslöser-Klicken. */
+  shutter(c) {
+    noise(c, { dur: 0.05, vol: 0.5, freq: 3500, filter: 'highpass' });
+    tone(c, { freq: 1900, to: 700, dur: 0.045, vol: 0.18 });
+    noise(c, { at: 0.07, dur: 0.07, vol: 0.4, freq: 2400, filter: 'highpass' });
+    tone(c, { freq: 1300, to: 480, at: 0.07, dur: 0.06, vol: 0.14 });
+  },
   /** Pin auf die Karte gesetzt: kurzes „Plopp“. */
   pin(c) { tone(c, { freq: 420, to: 900, dur: 0.09, vol: 0.35 }); },
   /** Tipp abgegeben: zwei Töne aufwärts. */

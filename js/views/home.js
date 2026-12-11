@@ -30,6 +30,11 @@ const MODES = {
     text: 'Eins gegen eins oder Team gegen Team. Wer schlechter rät, verliert Lebenspunkte.',
     detail: 'Zwei Seiten mit gleich vielen Lebenspunkten (einstellbar). Wer schlechter rät, verliert Punkte – und in späteren Runden immer mehr. Es geht weiter, bis eine Seite bei 0 steht.',
   },
+  bingo: {
+    name: 'Geo-Bingo', icon: 'grid', tone: 'card__icon--pink',
+    text: 'Alle durchsuchen Street View nach denselben Begriffen – Screenshot, abstimmen, Bingo!',
+    detail: 'Ihr legt vorher Begriffe fest (z. B. „Rollstuhl“). Dann sucht ihr frei auf der ganzen Welt nach passenden Bildern und macht einen Screenshot. Am Ende stimmen alle ab, ob jedes Bild zählt. Bis zu 12 Mitspieler.',
+  },
 };
 
 const STORE = (mode) => `geoquest:settings:${mode}`;
@@ -41,6 +46,7 @@ function loadSettings(mode) {
 }
 
 function saveSettings(mode, s) {
+  if (mode === 'bingo') s = { grid: s.grid, time_limit_s: s.time_limit_s }; // neue Begriffe bei jedem Spiel
   try { localStorage.setItem(STORE(mode), JSON.stringify(s)); } catch { /* privater Modus o. Ä. */ }
 }
 
@@ -122,7 +128,7 @@ export function mount(root) {
         </div>
       </section>
 
-      <section class="grid grid--3" aria-label="Spielmodi">
+      <section class="grid grid--4" aria-label="Spielmodi">
         ${Object.entries(MODES).map(([id, m]) => html`
           <button class="card card--interactive mode-card" type="button" data-mode="${id}">
             <span class="card__icon ${m.tone}">${icon(m.icon, { cls: 'icon--lg' })}</span>

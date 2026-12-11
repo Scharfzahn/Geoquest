@@ -34,10 +34,11 @@ von Freunden gedacht: Angemeldet wird mit Twitch (freigeschaltete Konten) oder �
 | **Party** | 1–20 | Der **Host** erstellt einen Raum und teilt den 6-stelligen Code oder den Einladungslink. Alle raten denselben Ort; nach jeder **Runde** gibt es eine Rangliste, am Ende ein Podium. Optional in **2–4 Teams**. |
 | **Duell** | genau 2 | Beide starten mit gleich vielen Lebenspunkten (Standard 6.000). Wer schlechter tippt, verliert Lebenspunkte. Es geht so lange weiter, bis jemand bei 0 steht. |
 | **Team-Duell** | 2–8 | Wie das Duell, aber zwei Teams mit gemeinsamen Lebenspunkten. Jeder tippt selbst, pro Team zählt der beste Tipp. |
+| **Geo-Bingo** | 1–12 | Der Host legt ein Feld (3×3 bis 5×5) mit Begriffen fest, z. B. „Rollstuhl“. Alle durchsuchen Street View frei auf einer großen Karte und machen einen **Screenshot** zu jedem Begriff. Am Ende stimmen alle über die Bilder der anderen ab. |
 
 Vor dem Start einstellbar: Rundenzahl (1–20, nicht im Duell), Zeitlimit pro Runde (aus oder 10 s bis 10 min),
 ob Bewegen, Zoomen und Drehen im Panorama erlaubt sind, im Duell die Lebenspunkte (1.000–20.000) und die Spielart (1 gegen 1 oder Team-Duell),
-in der Party die Teams (aus, 2, 3 oder 4) und die Teamwertung.
+in der Party die Teams (aus, 2, 3 oder 4) und die Teamwertung, im Geo-Bingo Feldgröße, Suchzeit und die Begriffe.
 
 ## Regeln
 
@@ -71,6 +72,14 @@ nächste Mitspieler.
   bleiben allen anderen 15 Sekunden. Wer das Spiel verlässt, lässt sein Team weiterspielen; geht der Letzte eines Teams, gibt das Team auf.
 - **Party mit Teams (2–4 Teams):** feste Rundenzahl. Teamwertung je Runde wahlweise **Bester Tipp** oder **Durchschnitt** (gerundet); das Team mit der
   größten Summe gewinnt. Zusätzlich gibt es weiter das Podium der besten Einzelspieler.
+
+**Geo-Bingo:**
+
+- Karte mit Street-View-Abdeckung (blaue Linien): Klick auf eine Linie öffnet das Panorama, „Zufälliger Ort“ bringt dich irgendwohin. Der Kamera-Knopf
+  speichert einen „Screenshot“ – gespeichert werden nur Panorama-ID, Blickrichtung und Zoom, **kein Bild**; alle sehen später dasselbe Street-View-Bild live bei Google.
+- Pro Begriff gilt ein Bild (ein neues ersetzt das alte). Die Suche endet nach der eingestellten Zeit (oder kein Limit), wenn alle „Ich bin fertig“ drücken oder der Host sie beendet.
+- Abstimmung: Jeder sieht die Bilder der anderen (auf den Screenshot festgesetzt) und stimmt mit Ja/Nein ab, ob der Begriff zu sehen ist. Ein Bild **zählt, wenn mindestens so viele Ja- wie Nein-Stimmen** da sind (Gleichstand und „keine Stimme“ zählen).
+- Punkte: 1 je anerkanntem Begriff, +2 je vollständiger Reihe, Spalte oder Diagonale. Allein gespielt gibt es keine Abstimmung, alle Bilder zählen.
 
 Punkte, Entfernungen und Schaden rechnet die Datenbank, nicht der Browser.
 

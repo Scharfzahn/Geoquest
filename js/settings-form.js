@@ -5,14 +5,17 @@
 // Teams: Party „Teams“ Aus/2/3/4 + „Teamwertung“ (bester Tipp / Durchschnitt), Duell „1 gegen 1“ / „Team-Duell“.
 
 import { html, fmtNum } from './ui/dom.js';
+import { completeTerms, randomTerms } from './bingo-data.js';
+import { icon } from './ui/icons.js';
 
-export const MODE_NAME = { solo: 'Solo', party: 'Party', duel: 'Duell' };
+export const MODE_NAME = { solo: 'Solo', party: 'Party', duel: 'Duell', bingo: 'Bingo' };
 
 /** Standardwerte je Modus (Duell: Runden unbegrenzt, 0). */
 export const DEFAULTS = {
   solo: { rounds: 5, time_limit_s: 0 },
   party: { rounds: 5, time_limit_s: 120, teams: 0, team_scoring: 'best' },
   duel: { rounds: 0, time_limit_s: 180, start_hp: 6000, teams: 0 },
+  bingo: { grid: 3, time_limit_s: 1200, terms: [] },
 };
 
 /** 0 → „Kein Zeitlimit“, 90 → „1:30 Min“, 30 → „30 Sek“ */
@@ -26,6 +29,15 @@ export function fmtTimeLimit(sec) {
 /** Einstellungen aus einer beliebigen Quelle (localStorage, Datenbank) auf gültige Werte bringen. */
 export function normalizeSettings(mode, saved = {}) {
   const base = DEFAULTS[mode];
+  if (mode === 'bingo') {
+    const grid = [3, 4, 5].includes(Number(saved.grid)) ? Number(saved.grid) : base.grid;
+    const tl = Number(saved.time_limit_s);
+    return {
+      grid,
+      time_limit_s: Number.isFinite(tl) ? (tl <= 0 ? 0 : Math.min(7200, Math.max(300, Math.round(tl / 300) * 300))) : base.time_limit_s,
+      terms: completeTerms(Array.isArray(saved.terms) ? saved.terms : [], grid * grid),
+    };
+  }
   return {
     rounds: Number.isFinite(saved.rounds) && mode !== 'duel' ? Math.min(20, Math.max(1, saved.rounds)) : base.rounds,
     time_limit_s: Number.isFinite(saved.time_limit_s) ? Math.min(600, Math.max(0, saved.time_limit_s)) : base.time_limit_s,
@@ -83,6 +95,7 @@ function switchRow(name, label, checked) {
 
 /** Die Felder selbst (ohne <form> und Knöpfe). `id` trennt die Element-IDs, falls zwei Formulare existieren. */
 export function settingsFields(mode, s) {
+  if (mode === 'bingo') return bingoFields(s);
   return html`
     ${teamFields(mode, s)}
     ${mode !== 'duel' ? html`
@@ -108,8 +121,69 @@ export function settingsFields(mode, s) {
     </fieldset>`;
 }
 
+// ───────────────────────── Bingo ─────────────────────────
+
+const lines = (text) => String(text ?? '').split(/\r?\n/);
+
+function bingoFields(s) {
+  const n = s.grid * s.grid;
+  return html`
+    <div id="set-bingo" class="stack" style="--gap:var(--s-5)">
+      ${segmented('grid', 'Feldgröße', [[3, '3 × 3'], [4, '4 × 4'], [5, '5 × 5']], s.grid,
+        'So viele Begriffe müssen gefunden werden. Eine volle Reihe, Spalte oder Diagonale gibt Bonuspunkte.')}
+      <div class="field">
+        <label class="field__label" for="set-minutes">Suchzeit: <span id="set-minutes-v" class="num">${fmtTimeLimit(s.time_limit_s)}</span></label>
+        <input class="range" id="set-minutes" name="minutes" type="range" min="0" max="120" step="5" value="${Math.round(s.time_limit_s / 60)}">
+        <span class="field__hint">So lange dürfen alle Street View durchsuchen. Ganz links: kein Zeitlimit (der Host beendet die Suche).</span>
+      </div>
+      <div class="field">
+        <div class="cluster cluster--between">
+          <label class="field__label" for="set-terms">Begriffe (einer pro Zeile): <span id="set-terms-n" class="num">${s.terms.length} / ${n}</span></label>
+          <button type="button" class="btn btn--secondary btn--sm" id="set-dice">${icon('return', { cls: 'icon--sm' })} Neu würfeln</button>
+        </div>
+        <textarea class="input textarea" id="set-terms" name="terms" rows="${Math.min(12, Math.max(6, n))}" spellcheck="false" autocomplete="off">${s.terms.join('\n')}</textarea>
+        <span class="field__hint">Fehlende Begriffe werden beim Speichern zufällig ergänzt, doppelte entfernt.</span>
+      </div>
+    </div>`;
+}
+
+function bindBingoFields(form) {
+  const time = form.querySelector('#set-minutes');
+  const ta = form.querySelector('#set-terms');
+  const count = form.querySelector('#set-terms-n');
+  const grid = () => Number(new FormData(form).get('grid')) || 3;
+  const sync = () => {
+    form.querySelector('#set-minutes-v').textContent = fmtTimeLimit(Number(time.value) * 60);
+    setPct(time);
+    const n = grid() ** 2;
+    const have = lines(ta.value).map((l) => l.trim()).filter(Boolean).length;
+    count.textContent = `${have} / ${n}`;
+  };
+  const resize = () => {
+    // Feldgröße geändert: Liste auf die neue Zahl bringen (Überschuss abschneiden, Fehlendes würfeln)
+    const n = grid() ** 2;
+    const own = lines(ta.value).map((l) => l.trim()).filter(Boolean);
+    ta.value = completeTerms(own.slice(0, n), n).join('\n');
+    ta.rows = Math.min(12, Math.max(6, n));
+    sync();
+  };
+  const dice = () => { ta.value = randomTerms(grid() ** 2).join('\n'); sync(); };
+  time.addEventListener('input', sync);
+  ta.addEventListener('input', sync);
+  form.querySelector('#set-dice').addEventListener('click', dice);
+  const onChange = (e) => { if (e.target.name === 'grid') resize(); };
+  form.addEventListener('change', onChange);
+  sync();
+  return () => {
+    time.removeEventListener('input', sync);
+    ta.removeEventListener('input', sync);
+    form.removeEventListener('change', onChange);
+  };
+}
+
 /** Regler im Formular mit ihren Anzeigen verbinden (Wert und Füllstand). Gibt eine Aufräum-Funktion zurück. */
 export function bindSettingsFields(form) {
+  if (form.querySelector('#set-bingo')) return bindBingoFields(form);
   const rounds = form.querySelector('#set-rounds');
   const time = form.querySelector('#set-time');
   const hp = form.querySelector('#set-hp');
@@ -139,6 +213,10 @@ export function bindSettingsFields(form) {
 /** Werte aus dem Formular lesen (so, wie `create_game` / `update_settings` sie erwarten; Duell ohne `rounds`). */
 export function readSettings(form, mode) {
   const fd = new FormData(form);
+  if (mode === 'bingo') {
+    const grid = [3, 4, 5].includes(Number(fd.get('grid'))) ? Number(fd.get('grid')) : 3;
+    return { grid, time_limit_s: Math.round(Number(fd.get('minutes')) * 60), terms: completeTerms(lines(fd.get('terms')), grid * grid) };
+  }
   const settings = {
     time_limit_s: Number(fd.get('time_limit_s')),
     moving: fd.has('moving'), zooming: fd.has('zooming'), rotating: fd.has('rotating'),

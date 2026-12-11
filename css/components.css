@@ -192,6 +192,7 @@
 }
 .card--interactive:hover .card__icon { transform: rotate(-6deg) scale(1.08); }
 .card__icon--yellow { background: linear-gradient(145deg, var(--yellow-300), var(--yellow-500)); color: var(--text-on-light); box-shadow: 0 5px 0 var(--yellow-700), 0 12px 20px -8px rgba(0, 0, 0, 0.5); }
+.card__icon--pink { background: linear-gradient(145deg, #ff9ad0, #e5409b); color: #3d0626; box-shadow: 0 5px 0 #9c1d68, 0 12px 20px -8px rgba(0, 0, 0, 0.5); }
 .card__icon--green { background: linear-gradient(145deg, var(--green-300), var(--green-500)); color: #0d2503; box-shadow: 0 5px 0 var(--green-700), 0 12px 20px -8px rgba(0, 0, 0, 0.5); }
 
 /* ───────── Eingabefelder ───────── */
@@ -220,6 +221,7 @@
   font-weight: 600;
   transition: border-color var(--t-fast), box-shadow var(--t-fast), background-color var(--t-fast);
 }
+.textarea { padding: 0.8em 1.1em; min-height: 0; line-height: 1.55; resize: vertical; font-family: var(--font); }
 .input::placeholder { color: var(--text-dim); font-weight: 500; }
 .input:hover:not(:disabled), .select:hover:not(:disabled) { border-color: var(--line-strong); }
 .input:focus, .select:focus {

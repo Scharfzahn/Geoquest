@@ -70,6 +70,7 @@ Alle mit RLS, nur Lesen für freigeschaltete Spieler (`is_player()`), Schreiben 
 | `finish_round(round_id, force)` | Zeit abgelaufen → jeder Mitspieler darf auflösen (Server prüft die Uhr) |
 | `advance_round(game_id, from_round, lat, lng, pano)` | nächste Runde (Party/Solo: nur Host; Duell: jeder, 4 s nach Auflösung); idempotent |
 | `server_time()` | Uhrabgleich für Countdowns |
+| `bingo_start(game_id)`, `bingo_shot(...)`, `bingo_remove_shot`, `bingo_done`, `bingo_end_play(game_id, force)`, `bingo_vote(shot_id, ok)`, `bingo_votes_done`, `bingo_end_voting` | **Geo-Bingo** (Modus `bingo`), siehe „Nachtrag: Geo-Bingo“ |
 
 Realtime: `games`, `game_players`, `rounds`, `guesses` sind in der Publication. **Empfehlung:** bei jedem Event
 den Spielstand neu laden (klein, robust), nicht einzelne Events zusammensetzen.
@@ -142,6 +143,7 @@ Pages-Adresse: **`https://scharfzahn.github.io/Geoquest/`** (Groß-/Kleinschreib
 - [x] Teams (Team-Duell + Party mit Teams), getestet (siehe „Teams“)
 - [x] Ergebnis-Kamerafahrt (Vektor, Van Wijk), Überblenden Street View → Karte, heller Start-Gong (siehe Nachtrag 07.12., 5. Runde)
 - [x] Lern-Seite `#/lernen` (Grundlagen + Länder-Steckbriefe, Fotos unter `img/guide/`, siehe Nachtrag 07.12., 6. Runde)
+- [x] Geo-Bingo (Modus `bingo`: Feld mit Begriffen, freie Street-View-Suche, Screenshots, Abstimmung, Auswertung; siehe Nachtrag 11.12.)
 - [x] Neues Logo (App-Icon mit Weltkugel + Pin, nach Logo-Board; `img/logo*.svg`, Favicon, PWA-Icons, og-image; auch im Schulplaner-Repo als `public/img/partner/geoquest.svg`, Branch `claude/geoquest-logo`)
 
 ## Frontend-Konventionen (geplant)
@@ -577,3 +579,31 @@ Ausgewertet per ffmpeg (Frames, Spektrogramm). **Nichts davon ist kopiert** – 
   Suche „trafo“ → USA, 1280/360 px ohne seitliches Scrollen, keine Konsolenfehler. Echte Google-Karte auf der Seite nicht getestet.
 - **Nachtrag (Google-Auto):** Grundlage „Das Google-Auto“ (nach unten schauen: Motorhaube/Dachträger/Antennen; Kenia-Schnorchel; Kamera-Generationen 2/3/4 an der Bildqualität;
   verwischter Fleck unten) und Länder-Steckbrief **Kenia** (jetzt 20 Länder). Weitere Auto-Merkmale nur mit sicherer Quelle ergänzen.
+
+
+## Nachtrag: Geo-Bingo (11.12.)
+
+Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede Straße/jedes Panorama klicken, vorher festgelegte Begriffe (z. B. Rollstuhl) suchen,
+„Screenshot“-Taste, am Ende sehen alle die Bilder der anderen und stimmen ab, ob es zählt.
+
+- **Datenbank** `20261211000008_bingo.sql` (MCP-Name `geoquest_bingo`, **angewendet** und lokal mit Postgres 16 durchgespielt): `games.mode` + `bingo`, `games.status` + `voting`, `games.ends_at` (Ende der Suchphase),
+  `game_players.done_at / votes_done_at / bingo_found / bingo_lines`, Tabellen **`bingo_shots`** (ein Bild je Spieler und Begriff: `pano_id`, `lat/lng`, `heading/pitch/zoom`, nach Auswertung `yes_votes/no_votes/accepted`)
+  und **`bingo_votes`**. RLS: eigene Bilder immer, die der anderen erst in `voting`/`finished`; Stimmen nur die eigenen. Nicht in der Realtime-Publication (Ansicht lädt bei `games`/`game_players`-Ereignissen nach).
+  Settings (`_clean_bingo_settings`): `grid` 3–5, `terms` (genau grid² Begriffe, ≤ 40 Zeichen, ohne Doppelte), `time_limit_s` (0 = keins, sonst 60–7200). Max. 12 Spieler. `leave_game` kennt Bingo (Gehender gilt als fertig, Host geht weiter).
+- **Ablauf:** Lobby → `bingo_start` (Host) → `playing` (alle suchen, `bingo_shot`/`bingo_remove_shot`, `bingo_done` = „Ich bin fertig“; Zeit um: jeder Client ruft `bingo_end_play(false)`, der Server wartet 2 s; Host kann mit `force` beenden)
+  → `voting` (`bingo_vote(shot_id, ok|null)`, `bingo_votes_done`; Host kann mit `bingo_end_voting` beenden; wer nichts zu bewerten hat, ist sofort fertig) → `finished`.
+- **Wertung (Server, `_bingo_finish`):** Bild zählt bei **Ja ≥ Nein** (Gleichstand/ohne Stimmen zählt); 1 Punkt je Begriff + 2 je vollständiger Linie (Reihe/Spalte/2 Diagonalen); Sieger nach Punkten, dann mehr Begriffen, dann Beitrittszeit.
+  Profil: nur `games_played` +1 (Punkte fließen **nicht** in `total_points/best_game`, die gelten für 5000er-Runden). Allein spielen: keine Abstimmung, alles zählt.
+- **„Screenshot“ = nur Verweis** (Panorama-ID + Blick + Zoom), kein Bild – kein Speicherplatz, nichts von Google kopiert, passt zu „nichts zwischenspeichern“. In der Abstimmung wird dasselbe Panorama live gezeigt, auf den Screenshot festgesetzt (Umschauen per Schalter, Rückfall auf die Koordinate, wenn die ID nicht mehr abrufbar ist).
+- **Oberfläche:** `js/views/bingo.js` (Route `#/bingo/CODE`, `chrome = 'game'`; Klassen `PlayPhase`, `WaitPhase`, `VotePhase`, `ResultPhase`), `js/bingo-state.js` (`fetchBingo`), `js/bingo-data.js` (Begriffsvorrat `TERM_POOL`, `randomTerms`, `completeTerms`, Linien/Punkte für die Live-Anzeige),
+  `css/bingo.css`, Icons `camera` und `grid`, Ton `shutter` in `sound.js`. Einstellungen in `settings-form.js` (Feldgröße, Suchzeit in 5-Min-Schritten, Begriffe als Textfeld + „Neu würfeln“; fehlende Begriffe ergänzt `readSettings` zufällig), Karte „Geo-Bingo“ in `home.js`, Lobby zeigt Begriffe-Vorschau.
+  Suche: große Karte mit `StreetViewCoverageLayer`, Klick → `StreetViewService.getPanorama` (Radius ≈ 30 Bildpunkte, nur OUTDOOR) → `map.getStreetView()` sichtbar; „Zufälliger Ort“ nutzt `findLocation()`; Kamera-Knopf → Dialog „Welcher Begriff?“ → `bingo_shot`.
+- **Kosten (Google, Stand Recherche 11.12., vor Verlass bitte auf der offiziellen Preisseite prüfen):** „Dynamic Street View“ ist ein **Pro**-Posten mit nur **5.000 kostenlosen Aufrufen/Monat**, „Dynamic Maps“ und „Static Street View“ je 10.000. Abgerechnet wird laut Google „pro Panorama“ –
+  ob das Weiterklicken im selben Panorama-Objekt je einen Aufruf zählt, ist nicht eindeutig dokumentiert (Worst Case: jedes angeklickte Panorama zählt). Deshalb pro Phase nur **ein** `StreetViewPanorama`-Objekt (Suche: das der Karte, Abstimmung: ein eigenes), Abstimmung ohne Bewegung.
+  **Empfehlung an Noah:** in der Google Cloud Console unter Kontingente für „Street View … (dynamic)“ ein Tageslimit setzen (z. B. 150/Tag), damit nie Kosten entstehen; und nach dem ersten Bingo-Abend unter „Nutzung“ ablesen, wie viele Aufrufe ein Spiel wirklich kostet.
+  Supabase (Free: ~500 MB DB, 5 GB Egress): ein Bingo-Spiel schreibt nur wenige Zeilen (kein Bild!), unkritisch.
+- **Getestet** (Playwright; „Server“ = **echtes Postgres 16** mit allen Migrationen, per kleiner Brücke an einen Supabase-Client-Mock gehängt, Google Maps gemockt; 3 Spieler in getrennten Kontexten, einer im Handy-Format; Skripte nicht im Repo):
+  Dialog (Feldgröße 3/4/5, Begriffe ergänzen/würfeln, Suchzeit), Lobby (Vorschau, Ändern), Start, Karte → Street View → Screenshot → Begriff wählen (Ersetzen zählt nicht doppelt, Linie markiert), Zufälliger Ort, „Ich bin fertig“ → Warten → Abstimmung (Reihenfolge, Ja/Nein, Zurücknehmen, abschließen) → Auswertung
+  (Punkte = Datenbank, Rangliste, Felder der anderen), Timer mit Limit; SQL separat: Zeitlimit, Host-Force, Verlassen, RLS (fremde Bilder erst in der Abstimmung). Keine Konsolenfehler. **Nicht** getestet: echte Google-Karte/-Street-View (Klick-Toleranz der blauen Linien, Pegman, Bedienung am Handy), Realtime gegen echtes Supabase.
+- **Offen / Ideen:** Bild-Vorschau in der Auswertung (würde wieder Street-View-Aufrufe kosten), eigene Begriffe-Listen speichern, Bingo-Rangliste im Profil, Hinweis in der Lobby, wenn jemand wegbleibt (Host kann Suche/Abstimmung per Knopf beenden).
+

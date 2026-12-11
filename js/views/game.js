@@ -106,6 +106,7 @@ class GameView {
       const [st] = await Promise.all([fetchGame(this.code), syncClock()]);
       if (this.dead) return;
       if (!st) return this.showMissing();
+      if (st.game.mode === 'bingo') { navigate(`/bingo/${this.code}`); return; }
       this.st = st;
       this.showFinal = st.game.status === 'finished'; // beendetes Spiel direkt als Endabrechnung zeigen
       this.unsub = subscribeGame(st.game.id, () => this.reload(), (ok) => { this.live = ok; });

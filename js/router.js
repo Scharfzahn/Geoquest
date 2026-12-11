@@ -1,6 +1,6 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Geoquest – Hash-Routing: #/ · #/anmelden · #/profil · #/lernen · #/lobby/CODE · #/spiel/CODE · #/styleguide
+// Geoquest – Hash-Routing: #/ · #/anmelden · #/profil · #/lernen · #/lobby/CODE · #/spiel/CODE · #/bingo/CODE · #/styleguide
 //
 // Geschützte Routen (auth: true) zeigen Nicht-Angemeldeten die Login-Seite (die Adresse bleibt stehen,
 // nach dem Login wird dieselbe Route gezeigt). `guestOnly`-Routen schicken Angemeldete zur Startseite.
@@ -29,6 +29,7 @@ const ROUTES = [
   { re: /^\/profil$/, auth: true, load: () => import('./views/profile.js') },
   { re: new RegExp(`^/lobby/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/lobby.js') },
   { re: new RegExp(`^/spiel/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/game.js') },
+  { re: new RegExp(`^/bingo/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/bingo.js') },
   { re: /^\/lernen$/, load: () => import('./views/guide.js') },
   { re: /^\/styleguide$/, load: () => import('./views/styleguide.js') },
 ];
