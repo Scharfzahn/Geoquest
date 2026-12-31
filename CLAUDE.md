@@ -37,7 +37,7 @@ Noah baut ein **GeoGuessr-Nachbau** („Geoquest“) für Freunde. Antworten und
   einen bezahlten Plan, sonst Repo öffentlich machen. Es stehen keine Geheimnisse im Repo.)
 - **Karten/Street View:** Google Maps JavaScript API (Key kommt aus `js/config.js`, per HTTP-Referrer auf die
   Pages-Domain beschränken). Nur über die offiziellen APIs, mit sichtbarem Google-Logo, nichts zwischenspeichern.
-- **Login (nur diese zwei):**
+- **Login (drei Wege; der dritte ist der Zugangscode, siehe Nachtrag 31.12.):**
   1. **Twitch** über Supabase Auth. Erlaubt sind nur Konten, deren **Twitch-ID** in der Tabelle
      `allowed_twitch_ids` steht (nur IDs, keine Namen). `rpc('ensure_profile')` prüft das nach dem Login.
   2. **Schulplaner** (Noahs anderes Projekt, Repo `Scharfzahn/Schulplaner-`, läuft auf einem Raspberry Pi unter
@@ -633,3 +633,20 @@ Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede 
 - **Gleichstand:** `ResultPhase.places()` – gleiche Punkte = gleicher Platz (1, 1, 3 …), alle auf Platz 1 bekommen die Krone, Überschrift „Gleichstand: du teilst Platz 1 mit …“ bzw. „Gleichstand: A und B sind vorn“; Reihenfolge innerhalb des Platzes weiter nach Begriffen/Beitritt.
   `games.winner_id` bleibt ein einzelner Spieler (nur Anzeige hängt nicht mehr daran).
 - **Getestet:** SQL (Limit-Bereinigung, Annahme nach 5 s, Ablehnung nach 9 s, Spielende nach 11 s), Einstellungsformular (Playwright), Plätze-Formel. **Nicht** im Browser getestet: Spielansicht (Limit-Toast, „Zurück zum Bild“, Gleichstand-Anzeige) – Mocks liegen nicht mehr vor.
+
+
+## Nachtrag: Zugänge, Twitch-Freigabe, Präsentation (31.12.)
+
+- **Admins:** `profiles.is_admin` (Schulplaner-Konten Noah und Emanuel). Weitere nur per SQL: `update profiles set is_admin = true where id = '…';`.
+  Alle Admin-RPCs prüfen `_require_admin()`. Ob jemand im Schulplaner Admin ist, erfährt Geoquest nicht (steht nicht im Ausweis).
+  Oberfläche: zwei Karten im Profil (`js/ui/access-admin.js`), nur für Admins sichtbar.
+- **Zugangscodes** (Migration `20261231000011_access_codes.sql`, angewendet): Tabelle `access_codes` (nur SHA-256 des 12-stelligen Codes, Klartext wird einmal gezeigt),
+  RPC `access_list/create/renew/set_active`. Provider `zugang`, `provider_user_id` = `access_codes.id`. Sperren wirkt sofort (`is_player()`); ein neuer Code beendet laufende Sitzungen **nicht**.
+  Login: `signInWithCode` (`js/auth.js`) → Edge Function `zugang-login` (deployt, `verify_jwt=false`, keine eigenen Secrets) → `verifyOtp`.
+- **Twitch freigeben** (Migration `20261231000012_twitch_admin.sql`, angewendet): Admin trägt den Twitch-Namen ein (`allowed_twitch_names`); beim nächsten Login schreibt `ensure_profile` ihn auf die
+  feste Twitch-ID um (`allowed_twitch_ids`) und löscht den Namen. RPC `twitch_list/allow/remove`.
+- **Präsentation** `#/praesentation/CODE` (`js/views/stage.js`, `css/stage.css`), Knopf in der Lobby (neuer Tab): für Fernseher/Beamer, alle Modi. Reine Anzeige; das Konto muss im Raum sein (RLS).
+  **Regel:** Während einer Runde nichts zeigen, was hilft (kein Street View, kein Ort, kein Tipp). Auflösung mit Karte erst nach `finished_at`, der Endstand folgt 12 s nach der letzten Runde.
+  Lädt je Auflösung eine zusätzliche Google-Karte.
+- **Getestet:** SQL mit lokalem Postgres 16 (Rechte, Sperren, Twitch-Freigabe inkl. Entfernen/Wiederfreigeben), Oberfläche mit Playwright und Mocks (Code-Login, Verwaltung, Präsentation in Lobby/Runde/Auflösung/
+  Endstand/Duell/Bingo, 360 und 1280 px). **Nicht** getestet: Code-Login gegen das echte Supabase, Präsentation mit echter Google-Karte und mit Teams.

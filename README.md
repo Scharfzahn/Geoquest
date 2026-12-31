@@ -145,6 +145,8 @@ Geheime Schlüssel gehören nur in die Supabase-Einstellungen.
 5. **URL-Konfiguration** (Authentication → URL Configuration): *Site URL* = Pages-Adresse
    (z. B. `https://scharfzahn.github.io/Geoquest/`), als Redirect-URLs `https://scharfzahn.github.io/Geoquest/**`
    und `http://localhost:8080/**`.
+   Genauso `supabase/functions/zugang-login` (Anmeldung mit Zugangscode, ohne JWT-Prüfung, ohne Secrets).
+   Admins (`profiles.is_admin = true`) vergeben Zugangscodes und geben Twitch-Namen im Profil frei.
 6. **Allowlist:** Nur freigeschaltete Twitch-Konten dürfen spielen. Die numerische Twitch-ID eintragen (SQL-Editor):
    ```sql
    insert into allowed_twitch_ids (twitch_id, note) values ('12345678', 'Name zur Erinnerung');

@@ -1,0 +1,49 @@
+/* Copyright (C) 2026 CraftCode Studios */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Geoquest – Präsentation (Fernseher/Beamer): große Schrift, wächst mit der Fensterbreite */
+
+.stage { position: fixed; inset: 0; display: flex; flex-direction: column; font-size: clamp(1rem, 1.35vw, 2rem); background: radial-gradient(circle at 50% 0, var(--bg-card), var(--bg-deep) 75%); }
+.stage__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) var(--s-5); }
+.stage__head img { height: clamp(28px, 3vw, 60px); width: auto; }
+.stage__round { font-size: 1.4em; font-style: italic; }
+.stage__gap { flex: 1; }
+.stage__timer { font-size: 1.6em; }
+.stage__timer.is-low { color: var(--red-400); }
+.stage__body { flex: 1; min-height: 0; display: grid; overflow: auto; }
+.stage__center { display: grid; align-content: center; justify-items: center; gap: var(--s-5); padding: var(--s-5); text-align: center; min-width: 0; }
+.stage__title { font-size: 3em; font-weight: 900; font-style: italic; line-height: 1.1; overflow-wrap: anywhere; }
+.stage__lead { font-size: 1.4em; color: var(--text-muted); overflow-wrap: anywhere; }
+.stage__code { font-size: clamp(3.4rem, 13vw, 15rem); font-weight: 900; font-style: italic; line-height: 1; letter-spacing: 0.08em; color: var(--yellow-400); }
+.stage__split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28em); min-height: 0; }
+.stage__split > :only-child { grid-column: 1 / -1; }
+.stage__side { display: grid; align-content: start; gap: var(--s-4); padding: var(--s-5); overflow: auto; background: var(--veil); }
+.stage__map { position: relative; min-height: 45vh; background: #12123a; }
+.stage__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-style: italic; }
+
+.stage__tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.stage__tile { display: grid; justify-items: center; gap: var(--s-2); width: 10em; padding: var(--s-4) var(--s-3); border: 2px solid var(--team, var(--line)); border-radius: var(--r-lg); background: var(--bg-card); }
+.stage__tile .stage__name { max-width: 100%; }
+.stage__state { font-size: 0.8em; color: var(--text-muted); }
+.stage__tile.is-done { background: var(--green-700); }
+.stage__tile.is-done .stage__state { color: #fff; }
+.stage__tile.is-gone { opacity: 0.45; }
+
+.stage__ranks, .stage__guesses, .stage__terms { display: grid; gap: var(--s-2); width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.stage__center .stage__ranks { max-width: 40em; font-size: 1.25em; }
+.stage__rank, .stage__guesses li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) var(--s-3); border-left: 4px solid var(--team, transparent); border-radius: var(--r-sm); background: var(--bg-card); }
+.stage__rank .stage__name, .stage__guesses .stage__name { flex: 1 1 4em; }
+.stage__place { width: 1.4em; font-weight: 900; font-style: italic; text-align: center; }
+.stage__rank.is-winner { background: var(--purple-600); }
+.stage__rank.is-winner .stage__place { color: var(--yellow-400); }
+.stage__bar { flex: 1 0 100%; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--veil); }
+.stage__bar i { display: block; height: 100%; border-radius: inherit; background: var(--team, var(--yellow-400)); }
+.stage__rank.is-hp .stage__bar { height: 14px; }
+.stage__rank.is-hp .stage__bar i { background: var(--team, var(--green-400)); }
+.stage__terms { grid-template-columns: repeat(auto-fill, minmax(8em, 1fr)); }
+.stage__terms li { padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--bg-card); overflow-wrap: anywhere; }
+
+@media (max-width: 800px) {
+  .stage__split { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .stage__title { font-size: 2em; }
+  .stage__tile { width: 8em; }
+}
