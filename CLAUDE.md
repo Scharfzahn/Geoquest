@@ -649,4 +649,4 @@ Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede 
   **Regel:** Während einer Runde nichts zeigen, was hilft (kein Street View, kein Ort, kein Tipp). Auflösung mit Karte erst nach `finished_at`, der Endstand folgt 12 s nach der letzten Runde.
   Lädt je Auflösung eine zusätzliche Google-Karte.
 - **Getestet:** SQL mit lokalem Postgres 16 (Rechte, Sperren, Twitch-Freigabe inkl. Entfernen/Wiederfreigeben), Oberfläche mit Playwright und Mocks (Code-Login, Verwaltung, Präsentation in Lobby/Runde/Auflösung/
-  Endstand/Duell/Bingo, 360 und 1280 px). **Nicht** getestet: Code-Login gegen das echte Supabase, Präsentation mit echter Google-Karte und mit Teams.
+  Endstand/Duell/Bingo/Teams, 360 und 1280 px). **Nicht** getestet: Code-Login gegen das echte Supabase, Präsentation mit echter Google-Karte.
