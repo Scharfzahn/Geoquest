@@ -139,14 +139,14 @@ Geheime Schlüssel gehören nur in die Supabase-Einstellungen.
    `supabase functions deploy schulplaner-login --no-verify-jwt`.
    Secrets (Edge Functions → Secrets): `SCHULPLANER_KEY` (Schlüssel aus dem Schulplaner) und optional
    `ALLOWED_ORIGINS` (kommagetrennt, Standard `https://scharfzahn.github.io`; `localhost` ist immer erlaubt).
+   Genauso `supabase/functions/zugang-login` (Anmeldung mit Zugangscode, ohne JWT-Prüfung, ohne Secrets).
+   Admins (`profiles.is_admin = true`) vergeben Zugangscodes und geben Twitch-Namen im Profil frei.
 4. **Twitch-Anmeldung:** App auf <https://dev.twitch.tv/console> anlegen, als OAuth-Redirect
    `https://<projekt>.supabase.co/auth/v1/callback` eintragen. Client-ID und Secret in Supabase unter
    Authentication → Sign In / Providers → Twitch eintragen.
 5. **URL-Konfiguration** (Authentication → URL Configuration): *Site URL* = Pages-Adresse
    (z. B. `https://scharfzahn.github.io/Geoquest/`), als Redirect-URLs `https://scharfzahn.github.io/Geoquest/**`
    und `http://localhost:8080/**`.
-   Genauso `supabase/functions/zugang-login` (Anmeldung mit Zugangscode, ohne JWT-Prüfung, ohne Secrets).
-   Admins (`profiles.is_admin = true`) vergeben Zugangscodes und geben Twitch-Namen im Profil frei.
 6. **Allowlist:** Nur freigeschaltete Twitch-Konten dürfen spielen. Die numerische Twitch-ID eintragen (SQL-Editor):
    ```sql
    insert into allowed_twitch_ids (twitch_id, note) values ('12345678', 'Name zur Erinnerung');
