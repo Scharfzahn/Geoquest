@@ -1,6 +1,6 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Geoquest – Anmeldung: Twitch (Supabase OAuth) und Schulplaner (Ausweis + Edge Function).
+// Geoquest – Anmeldung: Twitch (Supabase OAuth), Schulplaner (Ausweis + Edge Function) und Zugangscode (Edge Function).
 //
 // Zustand: getAuth() → { status: 'loading' | 'out' | 'in', user, profile, notice }
 //   notice = { kind: 'denied' | 'error' | 'info', message, retry? } – Hinweis für die Login-Seite.
@@ -86,7 +86,7 @@ async function loadProfile(session) {
     } catch (err) {
       if (isDenied(err)) {
         // Twitch-Konto nicht auf der Liste: Sitzung beenden, freundlich erklären.
-        setState({ status: 'out', user: null, profile: null, notice: { kind: 'denied', message: DENIED_MESSAGE } });
+        setState({ status: 'out', user: null, profile: null, notice: { kind: 'denied', message: /Zugang/.test(err.message) ? err.message : DENIED_MESSAGE } });
         await sb.auth.signOut().catch(() => {});
       } else {
         const message = friendlyMessage(err);
@@ -255,6 +255,31 @@ async function finishSchulplaner({ sp, spAbort, state: returned }) {
     setState({ notice: { kind: 'error', message } });
     toast.error(message, { title: 'Anmeldung fehlgeschlagen' });
   }
+}
+
+// ───────────────────────── Weg 3: Zugangscode ─────────────────────────
+
+/** Code gegen eine Sitzung tauschen. Wirft einen Fehler mit deutscher Meldung. */
+export async function signInWithCode(code) {
+  if (!sb) throw new Error(friendlyMessage(null));
+  let res;
+  try {
+    res = await fetch(`${CONFIG.supabaseUrl}/functions/v1/zugang-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey },
+      body: JSON.stringify({ code }),
+    });
+  } catch (err) {
+    throw new Error(friendlyMessage(err));
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.token_hash) {
+    throw new Error(typeof body.error === 'string' ? body.error : 'Die Anmeldung mit Code ist gerade nicht verfügbar.');
+  }
+  const { data, error } = await sb.auth.verifyOtp({ token_hash: body.token_hash, type: 'magiclink' });
+  if (error || !data?.session) throw new Error('Die Sitzung konnte nicht gestartet werden. Bitte versuche es noch einmal.');
+  await handleSession(data.session);
+  if (state.status === 'in') toast.success(`Willkommen, ${state.profile.display_name}!`);
 }
 
 // ───────────────────────── Abmelden ─────────────────────────

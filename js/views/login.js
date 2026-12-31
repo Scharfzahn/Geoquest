@@ -1,11 +1,11 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Geoquest – Login-Seite: genau zwei Wege (Twitch, Schulplaner). Wird auch auf geschützten Seiten gezeigt.
+// Geoquest – Login-Seite: drei Wege (Twitch, Schulplaner, Zugangscode). Wird auch auf geschützten Seiten gezeigt.
 
 import { html, render } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
-import { getAuth, clearNotice, retryProfile, signInWithTwitch, signInWithSchulplaner } from '../auth.js';
+import { getAuth, clearNotice, retryProfile, signInWithTwitch, signInWithSchulplaner, signInWithCode } from '../auth.js';
 
 export const title = 'Anmelden';
 
@@ -45,6 +45,14 @@ export function mount(root) {
           <button class="btn btn--lg btn--block btn--white" type="button" data-login="schulplaner"><img class="btn__logo" src="img/schulplaner.svg" alt="" width="30" height="30"> Mit Schulplaner anmelden</button>
         </div>
 
+        <form class="login__code" id="login-code">
+          <div class="field">
+            <label class="field__label" for="access-code">Oder mit Zugangscode</label>
+            <input class="input" id="access-code" placeholder="XXXX-XXXX-XXXX" maxlength="20" required autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+          </div>
+          <button class="btn btn--block btn--secondary" type="submit">Mit Code anmelden</button>
+        </form>
+
         <p class="login__hint">Twitch-Konten müssen vorher freigeschaltet sein. Beim Schulplaner-Weg wirst du kurz zum Schulplaner geleitet und kommst danach automatisch zurück.</p>
       </section>
     </div>`);
@@ -71,6 +79,19 @@ export function mount(root) {
       resetLoading();
     }
   };
+  root.querySelector('#login-code').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.currentTarget.querySelector('button');
+    btn.disabled = true;
+    btn.classList.add('is-loading');
+    try {
+      await signInWithCode(root.querySelector('#access-code').value);
+    } catch (err) {
+      toast.error(err.message, { title: 'Anmeldung nicht möglich' });
+    }
+    btn.disabled = false;
+    btn.classList.remove('is-loading');
+  });
   root.addEventListener('click', onClick);
   // Zurück-Knopf des Browsers (Seite aus dem Zwischenspeicher): Knöpfe wieder freigeben
   window.addEventListener('pageshow', resetLoading);

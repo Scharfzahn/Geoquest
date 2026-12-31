@@ -6,6 +6,7 @@ import { html, render, $ } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { avatar } from '../ui/avatar.js';
 import { countUp } from '../ui/motion.js';
+import { mountAccessAdmin } from '../ui/access-admin.js';
 import { navigate } from '../router.js';
 import { getAuth, refreshProfile, signOut } from '../auth.js';
 
@@ -14,6 +15,7 @@ export const title = 'Profil';
 const PROVIDERS = {
   twitch: { label: 'Twitch', badge: 'badge--purple', source: 'Twitch-Konto' },
   schulplaner: { label: 'Schulplaner', badge: 'badge--green', source: 'Schulplaner' },
+  zugang: { label: 'Zugang', badge: 'badge--green', source: 'Zugang' },
 };
 
 const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -71,6 +73,8 @@ export function mount(root) {
         <p class="muted" style="font-size:.9rem">Deine Zahlen wachsen mit jedem beendeten Spiel.</p>
       </section>
 
+      <div id="profile-access" hidden></div>
+
       <div class="cluster"><button class="btn btn--ghost" type="button" id="profile-logout">${icon('logout')} Abmelden</button></div>
     </div>`);
 
@@ -79,6 +83,12 @@ export function mount(root) {
   });
   const statsEl = $('#profile-stats', root);
   animate(statsEl);
+
+  if (profile.is_admin) {
+    const accessEl = $('#profile-access', root);
+    accessEl.hidden = false;
+    mountAccessAdmin(accessEl);
+  }
 
   // Frische Zahlen nachladen (z. B. nach einem Spiel in einem anderen Tab)
   let alive = true;

@@ -265,3 +265,13 @@
 .guide-covermap__toggle { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; }
 .guide-covermap__toggle[hidden], .guide-covermap__start[hidden], .guide-covermap__map[hidden] { display: none; }
 @media (max-width: 420px) { .guide-bars li { grid-template-columns: minmax(0, 1fr) 4.5em 3.2em; } }
+
+/* ───────── Zugänge (Login mit Code, Verwaltung im Profil) ───────── */
+.login__code { display: grid; gap: var(--s-3); text-align: left; }
+.login__code .input, .access__code { text-transform: uppercase; letter-spacing: 0.08em; }
+.access__code { font-size: clamp(1.25rem, 6vw, 1.8rem); font-weight: 800; font-style: italic; text-align: center; user-select: all; }
+.access__form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-3); }
+.access__form .field { flex: 1 1 200px; }
+.access__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.access__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.access__name { display: grid; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
