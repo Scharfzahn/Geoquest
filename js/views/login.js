@@ -54,6 +54,7 @@ export function mount(root) {
         </form>
 
         <p class="login__hint">Twitch-Konten müssen vorher freigeschaltet sein. Beim Schulplaner-Weg wirst du kurz zum Schulplaner geleitet und kommst danach automatisch zurück.</p>
+        <p class="login__hint">Nur zuschauen? <a href="#/praesentation">Spiel auf diesem Gerät zeigen</a> (ohne Anmeldung)</p>
       </section>
     </div>`);
 

@@ -30,7 +30,8 @@ const ROUTES = [
   { re: new RegExp(`^/lobby/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/lobby.js') },
   { re: new RegExp(`^/spiel/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/game.js') },
   { re: new RegExp(`^/bingo/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/bingo.js') },
-  { re: new RegExp(`^/praesentation/${CODE}$`), auth: true, params: ['code'], load: () => import('./views/stage.js') },
+  { re: /^\/praesentation$/, load: () => import('./views/stage.js') },
+  { re: new RegExp(`^/praesentation/${CODE}$`), params: ['code'], load: () => import('./views/stage.js') },
   { re: /^\/lernen$/, load: () => import('./views/guide.js') },
   { re: /^\/styleguide$/, load: () => import('./views/styleguide.js') },
 ];

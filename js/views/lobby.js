@@ -200,7 +200,8 @@ class LobbyView {
               <button class="btn btn--secondary" type="button" id="copy-link">${icon('link')} Einladungslink kopieren</button>
               <a class="btn btn--ghost" href="#/praesentation/${this.code}" target="_blank" rel="noopener">${icon('external')} Präsentation</a>
             </div>
-            <p class="muted small">Schick Freunden den Code oder den Link. Wer ihn öffnet, ist gleich dabei – bis das Spiel startet.</p>`}
+            <p class="muted small">Schick Freunden den Code oder den Link. Wer ihn öffnet, ist gleich dabei – bis das Spiel startet.</p>
+            <p class="muted small">Auf einem Fernseher oder anderen Gerät zeigen: dort Geoquest öffnen, im Menü „Präsentation“ wählen und den Code eingeben. Eine Anmeldung ist dort nicht nötig.</p>`}
         </header>
 
         <div class="lobby__grid ${solo ? 'is-solo' : ''}">

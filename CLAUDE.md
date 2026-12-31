@@ -337,7 +337,9 @@ Verhalten / Entscheidungen:
 - Geprüft mit actionlint (inkl. shellcheck) und yamllint; der Kopierschritt wurde lokal nachgestellt.
 - **Hash-Routing** braucht keine 404-Tricks. `404.html` fängt nur echte Pfade ab (z. B. `…/Geoquest/lobby/ABC123` →
   `…/Geoquest/#/lobby/ABC123`, sonst Startseite); alles darin ist eingebettet, weil GitHub sie unter der falschen Adresse ausliefert.
-- **Branch:** Es gibt (noch) keinen `main`. Standard-Branch ist `claude/laughing-gates-hfuile`. Noah legt `main` an (GitHub →
+- **Stand 31.12.:** `main` gibt es, darf aber nicht auf Pages veröffentlichen (Schutzregel der Umgebung). Veröffentlichen: auf `main` **und** `claude/laughing-gates-hfuile` (Standard-Branch) pushen,
+  dann den Workflow von Hand für `claude/laughing-gates-hfuile` starten.
+- **Branch (ursprünglicher Plan):** Standard-Branch ist `claude/laughing-gates-hfuile`. Noah legt `main` an (GitHub →
   Branches → New branch, Quelle `claude/laughing-gates-hfuile`) und setzt ihn als Default. Die Umgebung `github-pages` lässt
   standardmäßig nur den Default-Branch deployen; sonst unter Settings → Environments → github-pages → Deployment branches `main` erlauben.
   Danach: Arbeits-Branch nach `main` mergen = veröffentlichen.
@@ -645,8 +647,10 @@ Noahs Wunsch: Spielmodus „Geo-Bingo“ – große Street-View-Karte, auf jede 
   Login: `signInWithCode` (`js/auth.js`) → Edge Function `zugang-login` (deployt, `verify_jwt=false`, keine eigenen Secrets) → `verifyOtp`.
 - **Twitch freigeben** (Migration `20261231000012_twitch_admin.sql`, angewendet): Admin trägt den Twitch-Namen ein (`allowed_twitch_names`); beim nächsten Login schreibt `ensure_profile` ihn auf die
   feste Twitch-ID um (`allowed_twitch_ids`) und löscht den Namen. RPC `twitch_list/allow/remove`.
-- **Präsentation** `#/praesentation/CODE` (`js/views/stage.js`, `css/stage.css`), Knopf in der Lobby (neuer Tab): für Fernseher/Beamer, alle Modi. Reine Anzeige; das Konto muss im Raum sein (RLS).
-  **Regel:** Während einer Runde nichts zeigen, was hilft (kein Street View, kein Ort, kein Tipp). Auflösung mit Karte erst nach `finished_at`, der Endstand folgt 12 s nach der letzten Runde.
-  Lädt je Auflösung eine zusätzliche Google-Karte.
+- **Präsentation** `#/praesentation` (Code-Eingabe) und `#/praesentation/CODE` (`js/views/stage.js`, `css/stage.css`): für Fernseher/Beamer, Party/Duell/Bingo, reine Anzeige.
+  Läuft auf **jedem Gerät ohne Anmeldung**, der Raum-Code genügt (Menü „Präsentation“, Link auf der Login-Seite, Knopf in der Lobby). Daten nur aus RPC `stage_state(code)`
+  (Migration `20261231000013_stage_state.sql`, angewendet, auch für `anon`; kein Solo, Räume ≤ 1 Tag alt, bis 1 h nach Spielende), Abfrage alle 1,5 s (Realtime geht ohne Anmeldung nicht).
+  **Regel:** Während einer Runde nichts zeigen, was hilft. Der Server liefert Ort und Tipps erst nach `finished_at` und zieht die Punkte der laufenden Runde ab
+  (`game_players.total_score` steigt schon beim Tippen!). Der Endstand folgt 12 s nach der letzten Runde. Lädt je Auflösung eine zusätzliche Google-Karte.
 - **Getestet:** SQL mit lokalem Postgres 16 (Rechte, Sperren, Twitch-Freigabe inkl. Entfernen/Wiederfreigeben), Oberfläche mit Playwright und Mocks (Code-Login, Verwaltung, Präsentation in Lobby/Runde/Auflösung/
   Endstand/Duell/Bingo/Teams, 360 und 1280 px). **Nicht** getestet: Code-Login gegen das echte Supabase, Präsentation mit echter Google-Karte.

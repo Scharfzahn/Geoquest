@@ -1,19 +1,22 @@
 // Copyright (C) 2026 CraftCode Studios
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Geoquest – Präsentation (#/praesentation/CODE): Bildschirm für Fernseher/Beamer/Stream, den alle sehen dürfen.
+// #/praesentation (ohne Code) fragt nach dem Raum-Code.
 //
-// Nur Anzeige, keine Aktionen am Spiel. Man muss mit einem Konto angemeldet sein, das im Raum ist (RLS).
-// REGEL: Solange eine Runde läuft, darf hier nichts stehen, was hilft – kein Street View, kein Ort und auch nicht der
-// eigene Tipp (den die Datenbank dem angemeldeten Konto schon liefert). Karte und Tipps erst nach `finished_at`.
+// Nur Anzeige, keine Aktionen am Spiel. Läuft auf jedem Gerät OHNE Anmeldung, der Raum-Code genügt: Alle Daten kommen
+// aus rpc('stage_state'). REGEL: Solange eine Runde läuft, darf hier nichts stehen, was hilft (kein Street View, kein Ort,
+// kein Tipp) – der Server liefert Ort und Tipps erst nach `finished_at`.
+// Ohne Anmeldung gibt es keine Realtime-Ereignisse (RLS), deshalb wird regelmäßig nachgefragt.
 
 import { html, render, $, fmtNum } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { avatar } from '../ui/avatar.js';
 import { loaderHtml, messageCard } from '../ui/status.js';
-import { getAuth } from '../auth.js';
+import { rpc } from '../api.js';
+import { navigate } from '../router.js';
 import { loadMaps, fmtDistance } from '../maps.js';
 import { syncClock, msUntil } from '../clock.js';
-import { fetchGame, subscribeGame, currentRound, guessOf, totalRounds } from '../game-state.js';
+import { currentRound, guessOf, totalRounds } from '../game-state.js';
 import { fmtClock } from '../game/hud.js';
 import { createResultMap } from '../game/result-map.js';
 import { hasGuessed } from '../game/players-strip.js';
@@ -26,6 +29,7 @@ export const chrome = 'game';
 
 /** So lange bleibt die Auflösung der letzten Runde stehen, bevor der Endstand kommt. */
 const LAST_RESULT_MS = 12000;
+const POLL_MS = 1500;
 
 const bingoPoints = (p) => (p.bingo_found ?? 0) + 2 * (p.bingo_lines ?? 0);
 
@@ -123,33 +127,41 @@ class StageView {
     };
     root.addEventListener('click', this.onClick);
     syncClock().then(() => this.load());
-    this.poll = setInterval(() => { if (!this.live) this.load(); }, 5000);
+    this.poll = setInterval(() => { if (!this.busy) this.load(); }, POLL_MS);
     this.clock = setInterval(() => this.tick(), 200);
   }
 
   async load() {
     if (this.dead) return;
-    // Überholte Antworten verwerfen (Echtzeit-Ereignisse können sich überschneiden)
+    this.busy = true;
+    // Überholte Antworten verwerfen
     const my = this.req = (this.req ?? 0) + 1;
     try {
-      const st = await fetchGame(this.code);
+      const st = await rpc('stage_state', { p_code: this.code });
       if (this.dead || my !== this.req) return;
-      if (!st || !st.players.some((p) => p.user_id === getAuth().user?.id)) {
-        this.message('Raum nicht gefunden', 'Die Präsentation geht nur mit einem Konto, das selbst im Raum ist. Tritt dem Raum zuerst bei.',
-          html`<a class="btn" href="#/lobby/${this.code}">Raum beitreten</a>`);
+      if (!st) {
+        // Der Endstand bleibt stehen, auch wenn der Server den alten Raum nicht mehr herausgibt
+        if (this.st?.game.status === 'finished') return;
+        this.message('Raum nicht gefunden', `Zum Code ${this.code} gibt es gerade kein Spiel.`,
+          html`<a class="btn" href="#/praesentation">Anderen Code eingeben</a>`);
         return;
       }
       this.st = st;
-      if (!this.unsub) this.unsub = subscribeGame(st.game.id, () => this.load(), (ok) => { this.live = ok; });
       this.paint();
     } catch (err) {
       if (!this.dead && !this.st) this.message('Das hat nicht geklappt', err.message, '', true);
+    } finally {
+      if (my === this.req) this.busy = false;
     }
   }
 
   message(titleText, text, actions = '', retry = false) {
+    // Beim regelmäßigen Nachfragen dieselbe Meldung nicht neu zeichnen (sonst verliert der Knopf den Fokus)
+    const sig = `message:${titleText}:${text}`;
+    if (sig === this.sig) return;
     this.dropMap();
-    this.sig = '';
+    this.st = null;
+    this.sig = sig;
     render(this.root, html`<div class="stage"><div class="stage__center">${messageCard({ icon: 'alert', title: titleText, text, actions, retry })}</div></div>`);
   }
 
@@ -177,7 +189,7 @@ class StageView {
           <span class="stage__gap"></span>
           ${ends ? html`<span class="timer stage__timer" role="timer">${icon('clock')}<span id="stage-time"></span></span>` : ''}
           <button class="btn btn--ghost btn--icon btn--round" type="button" data-act="full" aria-label="Vollbild">${icon('expand')}</button>
-          <a class="btn btn--ghost btn--icon btn--round" href="#/" aria-label="Präsentation schließen">${icon('close')}</a>
+          <a class="btn btn--ghost btn--icon btn--round" href="#/praesentation" aria-label="Präsentation schließen">${icon('close')}</a>
         </header>
         <div class="stage__body">${this.body(ph)}</div>
       </div>`);
@@ -241,8 +253,6 @@ class StageView {
     };
     try {
       const maps = await loadMaps();
-      // Realtime meldet die Runde evtl. vor den Tipps: kurz warten und den fertigen Stand holen
-      await this.load();
       if (!still()) return;
       const others = this.st.players.map((p) => ({ p, g: guessOf(this.st, round.id, p.user_id) }))
         .filter(({ g }) => g?.lat != null).map(({ p, g }) => ({ lat: g.lat, lng: g.lng, name: p.name }));
@@ -271,14 +281,39 @@ class StageView {
     this.dead = true;
     clearInterval(this.poll);
     clearInterval(this.clock);
-    this.unsub?.();
     this.dropMap();
     this.root.removeEventListener('click', this.onClick);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 }
 
+/** Ohne Code: großes Eingabefeld, damit man am Fernseher nur die sechs Zeichen tippen muss. */
+function mountCodeForm(root) {
+  render(root, html`
+    <div class="stage">
+      <form class="stage__center stage__form" novalidate>
+        <img src="img/logo-mark.svg" alt="" width="84" height="84">
+        <h1 class="stage__title">Präsentation</h1>
+        <p class="stage__lead">Zeig ein Spiel auf diesem Gerät. Du brauchst nur den Raum-Code, keine Anmeldung.</p>
+        <label class="sr-only" for="stage-code">Raum-Code</label>
+        <input class="input code-input" id="stage-code" type="text" placeholder="ABC123" maxlength="6" autocomplete="off"
+               autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <button class="btn btn--success btn--lg" type="submit">${icon('play')} Anzeigen</button>
+        <a class="btn btn--ghost" href="#/">Zur Startseite</a>
+      </form>
+    </div>`);
+  const input = $('#stage-code', root);
+  input.focus();
+  $('form', root).addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = input.value.trim().toUpperCase();
+    if (/^[A-Z0-9]{6}$/.test(code)) navigate(`/praesentation/${code}`);
+    else { input.setAttribute('aria-invalid', 'true'); input.focus(); }
+  });
+}
+
 export function mount(root, { params }) {
+  if (!params.code) return mountCodeForm(root);
   const view = new StageView(root, params.code);
   return () => view.destroy();
 }
